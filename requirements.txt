@@ -15,7 +15,7 @@ en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_
 feedfinder2==0.0.4
 feedparser==6.0.11
 filelock==3.18.0
-fsspec==2025.7.0
+fsspec==2026.6.0
 huggingface-hub==0.34.3
 idna==3.10
 jieba3k==0.35.1
