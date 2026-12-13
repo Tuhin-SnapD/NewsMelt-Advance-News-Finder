@@ -66,7 +66,7 @@ shellingham==1.5.4
 simplejson==3.20.1
 six==1.17.0
 smart_open==7.3.0.post1
-soupsieve==2.7
+soupsieve==4.0
 spacy==3.8.7
 spacy-legacy==3.0.12
 spacy-loggers==1.0.5
