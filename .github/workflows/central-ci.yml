@@ -1,0 +1,33 @@
+# Managed by Tuhin-SnapD/github-maintenance (minimal caller entry point)
+name: Central CI
+'on':
+  push:
+    branches:
+    - main
+  pull_request:
+    branches:
+    - main
+  schedule:
+  - cron: 15 4 * * 5
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: central-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  python:
+    name: Python CI
+    uses: Tuhin-SnapD/github-maintenance/.github/workflows/reusable-python-ci.yml@main
+    with:
+      working-directory: .
+  security_scan:
+    name: Security Scan
+    uses: Tuhin-SnapD/github-maintenance/.github/workflows/reusable-security-scan.yml@main
+    permissions:
+      contents: read
+      security-events: write
+    with:
+      codeql-language: ''
+      trivy-fs-scan: true
+      fail-on-critical: false
