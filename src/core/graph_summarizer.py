@@ -12,8 +12,11 @@ import pandas as pd
 import plotly.graph_objs as go
 import os
 import plotly.io as pio
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Dict, Tuple, Optional
+from urllib.parse import urlparse
 import logging
 import warnings
 
@@ -29,6 +32,18 @@ class GraphSummarizer:
     def __init__(self):
         """Initialize the GraphSummarizer with NLTK resources"""
         self.stop_words = self._load_stopwords()
+        self._ensure_punkt()
+        self.last_raw_similarity_matrix: Optional[np.ndarray] = None
+        self.last_sentences: List[str] = []
+    
+    def _ensure_punkt(self) -> None:
+        """Ensure NLTK punkt tokenizer resources are available"""
+        import nltk
+        for resource in ('punkt', 'punkt_tab'):
+            try:
+                nltk.data.find(f'tokenizers/{resource}')
+            except LookupError:
+                nltk.download(resource, quiet=True)
     
     def _load_stopwords(self) -> set:
         """Load NLTK stopwords with fallback"""
@@ -76,15 +91,15 @@ class GraphSummarizer:
             # Tokenize into sentences
             sentences = sent_tokenize(corpus)
         except LookupError:
-            import nltk
-            nltk.download('punkt', quiet=True)
+            self._ensure_punkt()
             sentences = sent_tokenize(corpus)
         
         # Preprocess sentences
         processed_sentences = [self.preprocess_sentence(sent) for sent in sentences]
         
-        # Create TF-IDF matrix
-        tfidf = TfidfVectorizer(min_df=1, max_df=0.9)
+        # Create TF-IDF matrix (avoid max_df < min_df when fewer than 2 sentences)
+        max_df = 0.9 if len(sentences) > 2 else 1.0
+        tfidf = TfidfVectorizer(min_df=1, max_df=max_df)
         tfidf_matrix = tfidf.fit_transform(processed_sentences)
         
         # Create DataFrame
@@ -191,6 +206,7 @@ class GraphSummarizer:
         feature_cols = num_cols - 2  # Exclude 'p_sentence' and 'sentences' columns
         
         # Initialize matrices
+        raw_similarities = np.eye(num_rows, dtype=float)
         similarities = np.zeros((num_rows, num_rows))
         degrees = np.zeros(num_rows)
         
@@ -219,6 +235,7 @@ class GraphSummarizer:
                     # Combined similarity
                     combined_sim = (AppConfig.GRAPH_SUMMARIZATION_CONFIG['alpha'] * tfidf_sim + 
                                   (1 - AppConfig.GRAPH_SUMMARIZATION_CONFIG['alpha']) * lcs_sim)
+                    raw_similarities[i][j] = float(combined_sim)
                     
                     if combined_sim > AppConfig.GRAPH_SUMMARIZATION_CONFIG['similarity_threshold']:
                         similarities[i][j] = 1.0
@@ -230,7 +247,11 @@ class GraphSummarizer:
                     if comparison_count % 100 == 0:
                         progress.update(100, f"Processed {comparison_count}/{total_comparisons} comparisons")
         
-        # Normalize by degrees
+        # Store symmetric continuous similarity matrix for visualizations
+        self.last_raw_similarity_matrix = (raw_similarities + raw_similarities.T) / 2.0
+        self.last_sentences = df['sentences'].tolist() if 'sentences' in df.columns else []
+        
+        # Normalize by degrees for Markov transition matrix
         for i in range(num_rows):
             if degrees[i] > 0:
                 similarities[:, i] /= degrees[i]
@@ -281,8 +302,7 @@ class GraphSummarizer:
         try:
             return sent_tokenize(corpus)
         except LookupError:
-            import nltk
-            nltk.download('punkt', quiet=True)
+            self._ensure_punkt()
             return sent_tokenize(corpus)
     
     def summarize(self, corpus: str, sum_size: int = None) -> str:
@@ -353,154 +373,119 @@ class GraphSummarizer:
     def create_graph_visualization(self, similarity_matrix: np.ndarray, 
                                  filename: str, corpus: str = "") -> None:
         """
-        Create and save beautiful interactive graph visualization
+        Create and save clean sentence similarity graph, heatmap, and keyword chart.
         
         Args:
-            similarity_matrix: Similarity matrix
+            similarity_matrix: Similarity matrix (or transition matrix)
             filename: Output filename
+            corpus: Input text corpus
         """
         try:
-            # Create graph
+            vis_matrix = self.last_raw_similarity_matrix if (
+                self.last_raw_similarity_matrix is not None
+                and self.last_raw_similarity_matrix.shape == similarity_matrix.shape
+            ) else similarity_matrix
+            threshold = AppConfig.GRAPH_SUMMARIZATION_CONFIG['similarity_threshold']
+
+            # Create graph from symmetric continuous similarity above threshold
             G = nx.Graph()
-            
-            # Add edges with weights
-            for i in range(len(similarity_matrix)):
-                for j in range(i + 1, len(similarity_matrix)):
-                    if similarity_matrix[i][j] > 0:
-                        G.add_edge(f"Sentence {i+1}", f"Sentence {j+1}", 
-                                 weight=similarity_matrix[i][j])
+            n_nodes = len(vis_matrix)
+            for i in range(n_nodes):
+                G.add_node(f"S{i+1}")
+            for i in range(n_nodes):
+                for j in range(i + 1, n_nodes):
+                    weight = float(vis_matrix[i][j])
+                    if weight > threshold:
+                        G.add_edge(f"S{i+1}", f"S{j+1}", weight=weight)
             
             if len(G.edges()) == 0:
                 display_warning("No edges found for graph visualization")
+                # Still generate heatmap and keyword frequency chart if corpus is available
+                self._create_similarity_heatmap(vis_matrix, filename)
+                self._create_word_cloud_visualization(corpus, filename)
                 return
             
-            # Calculate layout with better spacing
-            pos = nx.spring_layout(G, k=3, iterations=50)
+            # Deterministic layout with comfortable spacing
+            pos = nx.spring_layout(G, k=2.2, iterations=80, seed=42)
             
-            # Calculate node sizes based on degree
-            node_sizes = [G.degree(node) * 15 + 20 for node in G.nodes()]
+            # Build individual edge traces so thickness truly reflects similarity
+            edge_traces = []
+            max_w = max((G[u][v]['weight'] for u, v in G.edges()), default=1.0) or 1.0
+            for u, v in G.edges():
+                x0, y0 = pos[u]
+                x1, y1 = pos[v]
+                w = G[u][v]['weight']
+                norm_w = w / max_w
+                edge_traces.append(go.Scatter(
+                    x=[x0, x1],
+                    y=[y0, y1],
+                    mode='lines',
+                    line=dict(width=1.5 + norm_w * 5.0, color=f'rgba(100, 116, 139, {0.35 + norm_w * 0.5})'),
+                    hoverinfo='none',
+                    showlegend=False
+                ))
             
-            # Calculate edge weights for visualization
-            edge_weights = [G[u][v]['weight'] * 3 for u, v in G.edges()]
-            
-            # Create node trace with enhanced styling
-            node_trace = go.Scatter(
-                x=[], y=[], text=[], mode='markers+text',
-                hoverinfo='text', 
-                textposition="middle center",
-                marker=dict(
-                    color=[],
-                    size=node_sizes,
-                    line=dict(width=2, color='#2E86AB'),
-                    colorscale='Viridis',
-                    showscale=True,
-                    colorbar=dict(title="Node Degree")
-                ),
-                textfont=dict(size=10, color='white')
-            )
-            
-            # Add nodes with degree-based coloring
-            for node in G.nodes():
+            # Short preview caption per node when sentences are available
+            node_labels = []
+            node_x = []
+            node_y = []
+            node_degrees = []
+            for idx, node in enumerate(G.nodes()):
                 x, y = pos[node]
-                node_trace['x'] += tuple([x])
-                node_trace['y'] += tuple([y])
-                node_trace['marker']['color'] += tuple([G.degree(node)])
-                node_trace['text'] += tuple([node])
+                node_x.append(x)
+                node_y.append(y)
+                node_degrees.append(G.degree(node))
+                if idx < len(self.last_sentences):
+                    snippet = ' '.join(self.last_sentences[idx].split()[:4])
+                    node_labels.append(f"<b>{node}</b><br>{snippet}...")
+                else:
+                    node_labels.append(f"<b>{node}</b>")
             
-            # Create edge trace with enhanced styling
-            edge_trace = go.Scatter(
-                x=[], y=[], 
-                line=dict(width=2, color='#A23B72'), 
-                mode='lines',
-                hoverinfo='text',
-                text=[],
-                opacity=0.7
+            node_sizes = [deg * 10 + 28 for deg in node_degrees]
+            
+            node_trace = go.Scatter(
+                x=node_x,
+                y=node_y,
+                text=node_labels,
+                mode='markers+text',
+                textposition='top center',
+                marker=dict(
+                    color=node_degrees,
+                    size=node_sizes,
+                    line=dict(width=2, color='#1e293b'),
+                    colorscale='YlGnBu',
+                    showscale=True,
+                    colorbar=dict(title="Connections", tickmode='linear', dtick=1)
+                ),
+                textfont=dict(size=11, color='#0f172a'),
+                showlegend=False
             )
             
-            # Add edges with weight information
-            for edge in G.edges():
-                x0, y0 = pos[edge[0]]
-                x1, y1 = pos[edge[1]]
-                edge_trace['x'] += tuple([x0, x1, None])
-                edge_trace['y'] += tuple([y0, y1, None])
-                edge_trace['text'] += tuple([f"Similarity: {G[edge[0]][edge[1]]['weight']:.3f}"])
-            
-            # Create figure with enhanced layout
-            fig = go.Figure(data=[edge_trace, node_trace],
-                          layout=go.Layout(
-                              title=dict(
-                                  text='<b>Document Similarity Graph</b><br><sub>Node size indicates degree, edge thickness indicates similarity</sub>',
-                                  font=dict(size=20, color='#2E86AB'),
-                                  x=0.5
-                              ),
-                              showlegend=False,
-                              hovermode='closest',
-                              margin=dict(b=40, l=40, r=40, t=80),
-                              xaxis=dict(
-                                  showgrid=False, 
-                                  zeroline=False, 
-                                  showticklabels=False,
-                                  range=[-1.2, 1.2]
-                              ),
-                              yaxis=dict(
-                                  showgrid=False, 
-                                  zeroline=False, 
-                                  showticklabels=False,
-                                  range=[-1.2, 1.2]
-                              ),
-                              plot_bgcolor='rgba(0,0,0,0)',
-                              paper_bgcolor='rgba(0,0,0,0)',
-                              font=dict(family="Arial, sans-serif"),
-                              annotations=[
-                                  dict(
-                                      text="Interactive Graph Visualization",
-                                      showarrow=False,
-                                      xref="paper", yref="paper",
-                                      x=0.5, y=-0.1,
-                                      font=dict(size=12, color='#666')
-                                  )
-                              ]
-                          ))
-            
-            # Add interactive features
-            fig.update_layout(
-                updatemenus=[
-                    dict(
-                        type="buttons",
-                        direction="right",
-                        pad=dict(r=10, t=87),
-                        showactive=False,
-                        x=0.1,
-                        xanchor="left",
-                        y=0,
-                        yanchor="top",
-                        buttons=list([
-                            dict(
-                                args=[{"visible": [True, True]}],
-                                label="Show All",
-                                method="update"
-                            ),
-                            dict(
-                                args=[{"visible": [False, True]}],
-                                label="Hide Edges",
-                                method="update"
-                            ),
-                            dict(
-                                args=[{"visible": [True, False]}],
-                                label="Hide Nodes",
-                                method="update"
-                            )
-                        ])
-                    )
-                ]
+            fig = go.Figure(
+                data=[*edge_traces, node_trace],
+                layout=go.Layout(
+                    title=dict(
+                        text='<b>Sentence Similarity Network</b><br><sub>Node size & color = shared connections | Edge thickness = cosine+LCS similarity</sub>',
+                        font=dict(size=18, color='#0f172a'),
+                        x=0.5
+                    ),
+                    showlegend=False,
+                    hovermode='closest',
+                    margin=dict(b=40, l=40, r=40, t=90),
+                    xaxis=dict(showgrid=False, zeroline=False, showticklabels=False, range=[-1.35, 1.35]),
+                    yaxis=dict(showgrid=False, zeroline=False, showticklabels=False, range=[-1.35, 1.35]),
+                    plot_bgcolor='white',
+                    paper_bgcolor='white',
+                    font=dict(family="Arial, sans-serif")
+                )
             )
             
             # Save figure as PNG
             fig.write_image(filename, width=1200, height=800, scale=2)
             display_success(f"Beautiful graph saved to {filename}")
             
-            # Create additional visualizations
-            self._create_similarity_heatmap(similarity_matrix, filename)
+            # Create additional visualizations using symmetric continuous similarity
+            self._create_similarity_heatmap(vis_matrix, filename)
             self._create_word_cloud_visualization(corpus, filename)
             
         except Exception as e:
@@ -509,38 +494,45 @@ class GraphSummarizer:
     def _create_similarity_heatmap(self, similarity_matrix: np.ndarray, filename: str) -> None:
         """Create similarity heatmap visualization"""
         try:
-            # Create heatmap
+            labels = [f"S{i+1}" for i in range(len(similarity_matrix))]
             fig = go.Figure(data=go.Heatmap(
                 z=similarity_matrix,
-                colorscale='Viridis',
-                text=[[f"{val:.3f}" for val in row] for row in similarity_matrix],
+                x=labels,
+                y=labels,
+                zmin=0.0,
+                zmax=1.0,
+                colorscale='YlGnBu',
+                text=[[f"{val:.2f}" for val in row] for row in similarity_matrix],
                 texttemplate="%{text}",
-                textfont={"size": 10},
-                hoverongaps=False
+                textfont={"size": 11},
+                hoverongaps=False,
+                colorbar=dict(title="Similarity")
             ))
             
             fig.update_layout(
                 title=dict(
-                    text='<b>Sentence Similarity Heatmap</b>',
-                    font=dict(size=18, color='#2E86AB'),
+                    text='<b>Pairwise Sentence Similarity Heatmap</b>',
+                    font=dict(size=18, color='#0f172a'),
                     x=0.5
                 ),
-                xaxis_title="Sentence Index",
-                yaxis_title="Sentence Index",
-                width=600,
-                height=500,
-                plot_bgcolor='white'
+                xaxis_title="Sentence",
+                yaxis_title="Sentence",
+                yaxis=dict(autorange='reversed'),
+                width=850,
+                height=650,
+                plot_bgcolor='white',
+                paper_bgcolor='white'
             )
             
             heatmap_filename = filename.replace('.png', '_heatmap.png')
-            fig.write_image(heatmap_filename, width=800, height=600, scale=2)
+            fig.write_image(heatmap_filename, width=850, height=650, scale=2)
             display_success(f"Similarity heatmap saved to {heatmap_filename}")
             
         except Exception as e:
             display_error(f"Error creating heatmap: {str(e)}")
     
     def _create_word_cloud_visualization(self, corpus: str, filename: str) -> None:
-        """Create word cloud visualization"""
+        """Create top keyword frequency bar chart"""
         try:
             # Tokenize and count words
             words = word_tokenize(corpus.lower())
@@ -553,47 +545,46 @@ class GraphSummarizer:
             if not word_freq:
                 return
             
-            # Get top words
-            top_words = sorted(word_freq.items(), key=lambda x: x[1], reverse=True)[:50]
-            
-            # Create bubble chart (word cloud alternative)
+            # Get top 15 words sorted ascending for clean horizontal bar plot
+            top_words = sorted(word_freq.items(), key=lambda x: x[1], reverse=True)[:15]
+            top_words.reverse()
             words_list, freqs = zip(*top_words)
             
-            fig = go.Figure(data=[go.Scatter(
-                x=[i for i in range(len(words_list))],
-                y=freqs,
-                mode='markers+text',
-                text=words_list,
-                textposition="middle center",
+            fig = go.Figure(data=[go.Bar(
+                x=list(freqs),
+                y=list(words_list),
+                orientation='h',
+                text=list(freqs),
+                textposition='outside',
                 marker=dict(
-                    size=[freq * 2 for freq in freqs],
-                    color=freqs,
-                    colorscale='Viridis',
-                    showscale=True,
-                    colorbar=dict(title="Word Frequency")
-                ),
-                textfont=dict(size=10, color='white')
+                    color=list(freqs),
+                    colorscale='Blues',
+                    line=dict(color='#1d4ed8', width=1)
+                )
             )])
             
             fig.update_layout(
                 title=dict(
-                    text='<b>Word Frequency Distribution</b>',
-                    font=dict(size=18, color='#2E86AB'),
+                    text='<b>Top Keywords by Frequency</b>',
+                    font=dict(size=18, color='#0f172a'),
                     x=0.5
                 ),
-                xaxis_title="Word Rank",
-                yaxis_title="Frequency",
-                width=800,
-                height=500,
-                plot_bgcolor='white'
+                xaxis_title="Occurrences in Topic Summaries",
+                yaxis_title="Keyword",
+                xaxis=dict(dtick=1, range=[0, max(freqs) + 1]),
+                margin=dict(l=140, r=50, t=70, b=60),
+                width=1000,
+                height=600,
+                plot_bgcolor='white',
+                paper_bgcolor='white'
             )
             
             wordcloud_filename = filename.replace('.png', '_wordcloud.png')
             fig.write_image(wordcloud_filename, width=1000, height=600, scale=2)
-            display_success(f"Word frequency visualization saved to {wordcloud_filename}")
+            display_success(f"Keyword frequency visualization saved to {wordcloud_filename}")
             
         except Exception as e:
-            display_error(f"Error creating word cloud: {str(e)}")
+            display_error(f"Error creating keyword visualization: {str(e)}")
 
 class FileProcessor:
     """Enhanced file processor with progress tracking"""
@@ -644,17 +635,97 @@ class FileProcessor:
             with open(output_file, 'w', encoding='utf-8') as f:
                 f.write(summary)
             
-            # Create graph visualization
-            df = summarizer.create_tfidf_matrix(text)
-            if len(df) > 1:
-                similarity_matrix, _ = summarizer.calculate_similarity_matrix(df)
-                graph_file = self.graphs_dir / f"{text_file.stem}.png"
-                summarizer.create_graph_visualization(similarity_matrix, str(graph_file), text)
+            # Filter valid sentences before TF-IDF & graph visualization
+            valid_sentences = [
+                s.strip() for s in summarizer._extract_sentences(text)
+                if s.strip() and s.strip().lower() != "article too short to summarize." and len(s.split()) >= 5
+            ]
+            graph_generated = False
+            if len(valid_sentences) > 1:
+                filtered_corpus = ' '.join(valid_sentences)
+                df = summarizer.create_tfidf_matrix(filtered_corpus)
+                if len(df) > 1:
+                    similarity_matrix, _ = summarizer.calculate_similarity_matrix(df)
+                    graph_file = self.graphs_dir / f"{text_file.stem}.png"
+                    summarizer.create_graph_visualization(similarity_matrix, str(graph_file), filtered_corpus)
+                    graph_generated = graph_file.exists()
+            
+            # Write structured JSON briefing with source attribution for the UI
+            self._write_topic_briefing_json(
+                topic_slug=text_file.stem,
+                top_highlight=summary,
+                summary_lines=[ln.strip() for ln in text.splitlines() if ln.strip()],
+                summarizer=summarizer,
+                corpus_for_keywords=' '.join(valid_sentences) if valid_sentences else text
+            )
             
             display_success(f"Processed {text_file.name}")
             
         except Exception as e:
             display_error(f"Error processing {text_file.name}: {str(e)}")
+
+    def _write_topic_briefing_json(
+        self,
+        topic_slug: str,
+        top_highlight: str,
+        summary_lines: List[str],
+        summarizer: GraphSummarizer,
+        corpus_for_keywords: str
+    ) -> Dict[str, object]:
+        """Write per-topic JSON combining source article metadata with AI summaries."""
+        articles: List[Dict[str, str]] = []
+        topic_csv = AppConfig.TOPICS_DIR / f"{topic_slug}.csv"
+        if topic_csv.exists():
+            try:
+                topic_df = pd.read_csv(topic_csv)
+                for idx, row in topic_df.iterrows():
+                    summ = summary_lines[idx] if idx < len(summary_lines) else ""
+                    if not summ or summ.lower() == "article too short to summarize.":
+                        continue
+                    url = str(row.get("URL", "") or "")
+                    title = str(row.get("Title", "") or "").strip()
+                    domain = urlparse(url).netloc.lower().replace("www.", "") if url else ""
+                    articles.append({
+                        "title": title or summ,
+                        "url": url,
+                        "domain": domain,
+                        "summary": summ
+                    })
+            except Exception as exc:
+                logging.warning(f"Could not read topic CSV for {topic_slug}: {exc}")
+        if not articles:
+            for summ in summary_lines:
+                if summ and summ.lower() != "article too short to summarize.":
+                    articles.append({"title": summ, "url": "", "domain": "", "summary": summ})
+
+        # Extract top keywords
+        words = word_tokenize(corpus_for_keywords.lower())
+        word_freq: Dict[str, int] = {}
+        for word in words:
+            if word.isalpha() and word not in summarizer.stop_words and len(word) > 2:
+                word_freq[word] = word_freq.get(word, 0) + 1
+        top_keywords = [
+            {"word": w, "count": c}
+            for w, c in sorted(word_freq.items(), key=lambda x: x[1], reverse=True)[:10]
+        ]
+
+        payload = {
+            "topic": topic_slug,
+            "top_highlight": top_highlight,
+            "article_count": len(articles),
+            "articles": articles,
+            "top_keywords": top_keywords,
+            "visualizations": {
+                "network": (self.graphs_dir / f"{topic_slug}.png").exists(),
+                "heatmap": (self.graphs_dir / f"{topic_slug}_heatmap.png").exists(),
+                "keywords": (self.graphs_dir / f"{topic_slug}_wordcloud.png").exists()
+            },
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }
+        json_file = self.output_dir / f"{topic_slug}.json"
+        with open(json_file, 'w', encoding='utf-8') as f:
+            json.dump(payload, f, indent=2, ensure_ascii=False)
+        return payload
 
 def main() -> None:
     """Main execution function with enhanced progress tracking"""
@@ -688,6 +759,29 @@ def main() -> None:
         for i, text_file in enumerate(text_files):
             processor.process_file(text_file, summarizer)
             progress.update(1, f"Processed {i+1}/{len(text_files)} files")
+    
+    # Write manifest.json for the web UI
+    manifest_topics = []
+    for json_path in sorted(output_dir.glob("*.json")):
+        if json_path.name == "manifest.json":
+            continue
+        try:
+            with open(json_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            manifest_topics.append({
+                "topic": data["topic"],
+                "article_count": data.get("article_count", 0),
+                "top_highlight": data.get("top_highlight", ""),
+                "visualizations": data.get("visualizations", {})
+            })
+        except Exception:
+            pass
+    manifest_topics.sort(key=lambda x: x["article_count"], reverse=True)
+    with open(output_dir / "manifest.json", "w", encoding="utf-8") as f:
+        json.dump({
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+            "topics": manifest_topics
+        }, f, indent=2, ensure_ascii=False)
     
     display_success("Graph summarization completed!")
     display_info(f"Files processed: {len(text_files)}")

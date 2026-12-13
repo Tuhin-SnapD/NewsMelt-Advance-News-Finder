@@ -11,21 +11,21 @@ from datetime import datetime, timedelta
 import time
 import logging
 
-from newsapi import NewsApiClient
+from tavily import TavilyClient
 
-from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info
+from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config
 
 class NewsCrawler:
-    """Enhanced news article crawler with progress tracking"""
+    """Enhanced news article crawler powered by Tavily"""
     
     def __init__(self):
         """Initialize the NewsCrawler"""
-        self.api_key = Config.NEWS_API_KEY
+        self.api_key = Config.TAVILY_API_KEY
         if not self.api_key:
-            raise ValueError("NEWS_API_KEY not found in environment variables")
+            raise ValueError("TAVILY_API_KEY not found in environment variables")
         
-        self.newsapi = NewsApiClient(api_key=self.api_key)
+        self.client = TavilyClient(api_key=self.api_key)
         self.output_dir = Config.RAW_DIR
         self.output_dir.mkdir(parents=True, exist_ok=True)
     
@@ -46,59 +46,111 @@ class NewsCrawler:
         text = text.replace("\n", " ")
         # Remove extra whitespace
         text = re.sub(r'\s+', ' ', text).strip()
-        # Remove non-alphanumeric characters except basic punctuation
-        text = re.sub(r'[^0-9a-zA-Z\s.,!?;:()]+', '', text)
+        # Remove non-alphanumeric characters except standard editorial punctuation
+        text = re.sub(r"[^0-9a-zA-Z\s.,!?;:()'\"%$\-/]+", '', text)
         return text
     
+    def _is_article_url(self, url: str) -> bool:
+        """Filter out root homepages, section hubs, and social/non-article pages."""
+        if not url:
+            return False
+        from urllib.parse import urlparse
+        parsed = urlparse(url)
+        host = parsed.netloc.lower()
+        path = parsed.path.strip("/")
+        if not path:
+            return False
+        blocked_hosts = (
+            "facebook.com", "instagram.com", "twitter.com", "x.com",
+            "youtube.com", "tiktok.com", "reddit.com", "guides.", "tavily.com"
+        )
+        if any(b in host for b in blocked_hosts):
+            return False
+        segments = [seg for seg in path.split("/") if seg]
+        shallow_hubs = {
+            "news", "world", "sports", "outkick", "business", "technology",
+            "tech", "health", "science", "politics", "entertainment", "home",
+            "live", "video", "videos", "opinion", "markets", "finance"
+        }
+        if len(segments) == 1 and segments[0].lower() in shallow_hubs and "-" not in segments[0]:
+            return False
+        if segments[-1].lower() in {"home", "news"} and len(segments) <= 3 and "-" not in segments[-1]:
+            return False
+        if "/quote/" in parsed.path.lower():
+            return False
+        return True
+
     def fetch_articles(self, config: Dict[str, Any]) -> List[List[str]]:
         """
-        Fetch articles from NewsAPI with retry logic and progress tracking
+        Fetch and extract news articles from Tavily with retry logic and progress tracking
         
         Args:
             config: Configuration dictionary with query parameters
             
         Returns:
-            List of article data lists
+            List of article data lists [URL, Title, Description, Content]
         """
-        display_info("Fetching articles from NewsAPI...")
+        display_info("Fetching and extracting news articles from Tavily...")
         
-        for attempt in range(config['max_retries']):
-            try:
-                logging.info(f"Fetching articles (attempt {attempt + 1}/{config['max_retries']})")
-                
-                articles = self.newsapi.get_everything(
-                    q=config['query'],
-                    from_param=config['from_date'],
-                    to=config['to_date'],
-                    language=config['language'],
-                    sort_by=config['sort_by'],
-                    page_size=config['page_size']
-                )
-                
-                # Process articles with progress bar
-                article_list = articles.get("articles", [])
-                processed_articles = []
-                
-                with ProgressManager("Processing articles", len(article_list)) as progress:
-                    for i, article in enumerate(article_list):
-                        processed_articles.append([
-                            article.get("url", ""),
-                            self.clean_text(article.get("title", "")),
-                            self.clean_text(article.get("description", "")),
-                            self.clean_text(article.get("content", ""))
-                        ])
-                        progress.update(1, f"Processing article {i+1}/{len(article_list)}")
-                
-                display_success(f"Successfully fetched {len(processed_articles)} articles")
-                return processed_articles
-                
-            except Exception as e:
-                logging.error(f"Attempt {attempt + 1} failed: {str(e)}")
-                if attempt < config['max_retries'] - 1:
-                    display_warning(f"Retrying in {config['retry_delay']} seconds...")
-                    time.sleep(config['retry_delay'])
-                else:
-                    raise
+        queries = config.get('queries') or [config['query']]
+        topic = config.get('topic', 'news')
+        days = config.get('days', 15)
+        max_results = config.get('max_results', 10)
+        search_depth = config.get('search_depth', 'basic')
+        include_raw_content = config.get('include_raw_content', True)
+        
+        seen_urls = set()
+        raw_results: List[Dict[str, Any]] = []
+        
+        for query in queries:
+            for attempt in range(config['max_retries']):
+                try:
+                    logging.info(f"Fetching Tavily news for '{query}' (attempt {attempt + 1}/{config['max_retries']})")
+                    
+                    response = self.client.search(
+                        query=query,
+                        topic=topic,
+                        days=days,
+                        max_results=max_results,
+                        search_depth=search_depth,
+                        include_raw_content=include_raw_content
+                    )
+                    
+                    for item in response.get("results", []):
+                        url = item.get("url", "")
+                        if not self._is_article_url(url):
+                            continue
+                        raw_body = item.get("raw_content") or item.get("content") or ""
+                        if len(raw_body.split()) < 30:
+                            continue
+                        if url not in seen_urls:
+                            seen_urls.add(url)
+                            raw_results.append(item)
+                    break
+                    
+                except Exception as e:
+                    logging.error(f"Attempt {attempt + 1} failed for query '{query}': {str(e)}")
+                    if attempt < config['max_retries'] - 1:
+                        display_warning(f"Retrying in {config['retry_delay']} seconds...")
+                        time.sleep(config['retry_delay'])
+                    else:
+                        raise
+        
+        processed_articles = []
+        with ProgressManager("Processing articles", len(raw_results)) as progress:
+            for i, article in enumerate(raw_results):
+                snippet = self.clean_text(article.get("content", ""))
+                full_text = self.clean_text(article.get("raw_content") or article.get("content") or "")
+                processed_articles.append([
+                    article.get("url", ""),
+                    self.clean_text(article.get("title", "")),
+                    snippet,
+                    full_text
+                ])
+                progress.update(1, f"Processing article {i+1}/{len(raw_results)}")
+        
+        display_success(f"Successfully fetched {len(processed_articles)} unique articles")
+        return processed_articles
     
     def save_to_csv(self, articles: List[List[str]], filename: str) -> None:
         """
@@ -124,35 +176,35 @@ class NewsCrawler:
         display_success(f"Articles saved to {output_path}")
 
 def validate_api_key() -> str:
-    """Validate and return the NewsAPI key"""
-    api_key = Config.NEWS_API_KEY
+    """Validate and return the Tavily API key"""
+    api_key = Config.TAVILY_API_KEY
     if not api_key:
-        display_error("NEWS_API environment variable not found")
-        display_info("Please create a .env file with your NewsAPI key:")
-        display_info("Example: NEWS_API=your_api_key_here")
+        display_error("TAVILY_API_KEY environment variable not found")
+        display_info("Please create a .env file with your Tavily API key:")
+        display_info("Example: TAVILY_API_KEY=tvly-your_api_key_here")
         sys.exit(1)
     return api_key
 
 def main() -> None:
     """Main execution function with enhanced progress tracking"""
-    display_section_header("News Crawler", "Fetching articles from NewsAPI")
+    display_section_header("News Crawler", "Fetching and extracting articles with Tavily")
     
     # Validate API key
-    api_key = validate_api_key()
+    validate_api_key()
     
     # Initialize crawler
     crawler = NewsCrawler()
     
-    # Update configuration with current dates
-    Config.update_dates(days_back=20)
-    config = Config.NEWS_API_CONFIG.copy()
+    # Update configuration with current lookback window
+    Config.update_dates(days_back=15)
+    config = Config.TAVILY_CONFIG.copy()
     
     # Display configuration
     display_info("Search Configuration:")
-    display_info(f"Query: {config['query']}")
-    display_info(f"Date range: {config['from_date']} to {config['to_date']}")
-    display_info(f"Language: {config['language']}")
-    display_info(f"Sort by: {config['sort_by']}")
+    display_info(f"Queries: {config.get('queries') or [config['query']]}")
+    display_info(f"Lookback window: Last {config.get('days', 15)} days")
+    display_info(f"Topic: {config.get('topic', 'news')}")
+    display_info(f"Max results per query: {config.get('max_results', 10)}")
     
     try:
         # Fetch articles

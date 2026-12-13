@@ -29,14 +29,8 @@ def create_env_file():
 # Add your API keys here
 
 # Required API Keys
-# Get your NewsAPI key from: https://newsapi.org/
-NEWS_API=your_news_api_key_here
-
-# Get your Google API key from: https://console.cloud.google.com/
-GOOGLE_API=your_google_api_key_here
-
-# Get your Search Engine ID from: https://programmablesearchengine.google.com/
-SEARCH_ENGINE_ID=your_search_engine_id_here
+# Get your Tavily API key from: https://tavily.com/
+TAVILY_API_KEY=your_tavily_api_key_here
 """
         with open(env_file, 'w') as f:
             f.write(env_content)

@@ -15,9 +15,7 @@ class Config:
     """Centralized configuration management"""
     
     # API Configuration
-    NEWS_API_KEY = os.getenv('NEWS_API')
-    GOOGLE_API_KEY = os.getenv('GOOGLE_API')
-    SEARCH_ENGINE_ID = os.getenv('SEARCH_ENGINE_ID')
+    TAVILY_API_KEY = os.getenv('TAVILY_API_KEY')
     
     # Directory Structure
     BASE_DIR = Path(__file__).parent.parent.parent
@@ -37,14 +35,22 @@ class Config:
     NEWS_WITH_CONTENT_FILE = RAW_DIR / 'news_with_full_content_2.csv'
     NEWS_WITH_TOPICS_FILE = RAW_DIR / 'news_with_full_content_with_topic_3.csv'
     
-    # News API Configuration
-    NEWS_API_CONFIG = {
-        'query': 'business economy finance market stock investment company corporate trade economic financial commerce earnings revenue profit merger acquisition IPO startup technology innovation',
-        'from_date': '2024-01-01',  # Will be dynamically set
-        'to_date': '2024-12-31',    # Will be dynamically set
-        'language': 'en',
-        'sort_by': 'popularity',
-        'page_size': 100,
+    # Tavily News Search & Extraction Configuration
+    TAVILY_CONFIG = {
+        'query': 'US stock market Federal Reserve earnings inflation economy report',
+        'queries': [
+            'Federal Reserve stock market earnings inflation tariff report',
+            'artificial intelligence startup funding cybersecurity semiconductor launch',
+            'FDA clinical trial medical breakthrough healthcare vaccine study',
+            'NASA space mission climate research scientific discovery study',
+            'international summit diplomacy geopolitics government policy report',
+            'NBA NFL FIFA championship film box office streaming release'
+        ],
+        'topic': 'news',
+        'days': 15,
+        'max_results': 10,
+        'search_depth': 'basic',
+        'include_raw_content': True,
         'max_retries': 3,
         'retry_delay': 2
     }
@@ -87,13 +93,6 @@ class Config:
         'default_sum_size': 5
     }
     
-    # Web Search Configuration
-    WEB_SEARCH_CONFIG = {
-        'base_url': 'https://www.googleapis.com/customsearch/v1',
-        'max_results': 10,
-        'timeout': 30
-    }
-    
     @classmethod
     def create_directories(cls) -> None:
         """Create all necessary directories"""
@@ -116,9 +115,7 @@ class Config:
     def validate_api_keys(cls) -> Dict[str, bool]:
         """Validate API keys and return status"""
         validation = {
-            'news_api': bool(cls.NEWS_API_KEY),
-            'google_api': bool(cls.GOOGLE_API_KEY),
-            'search_engine': bool(cls.SEARCH_ENGINE_ID)
+            'tavily_api': bool(cls.TAVILY_API_KEY)
         }
         return validation
     
@@ -126,21 +123,11 @@ class Config:
     def get_required_api_keys(cls) -> list:
         """Get list of required API keys"""
         required = []
-        if not cls.NEWS_API_KEY:
-            required.append('NEWS_API')
-        if not cls.GOOGLE_API_KEY:
-            required.append('GOOGLE_API')
-        if not cls.SEARCH_ENGINE_ID:
-            required.append('SEARCH_ENGINE_ID')
+        if not cls.TAVILY_API_KEY:
+            required.append('TAVILY_API_KEY')
         return required
     
     @classmethod
-    def update_dates(cls, days_back: int = 20) -> None:
-        """Update date range in NEWS_API_CONFIG"""
-        from datetime import datetime, timedelta
-        
-        end_date = datetime.now()
-        start_date = end_date - timedelta(days=days_back)
-        
-        cls.NEWS_API_CONFIG['from_date'] = start_date.strftime('%Y-%m-%d')
-        cls.NEWS_API_CONFIG['to_date'] = end_date.strftime('%Y-%m-%d') 
+    def update_dates(cls, days_back: int = 15) -> None:
+        """Update lookback window in TAVILY_CONFIG"""
+        cls.TAVILY_CONFIG['days'] = days_back 

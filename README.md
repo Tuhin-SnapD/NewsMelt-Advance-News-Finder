@@ -1,289 +1,160 @@
-# 🔵 NewsMelt - Advanced News Analysis & Data Visualization Platform
+# NewsMelt — AI News Extraction, Summarization & Graph Briefing Platform
 
-![NewsMelt Landing](landing.png)
+![NewsMelt Editorial Briefing Dashboard](landing.png)
 
-A sophisticated news processing pipeline that combines AI-powered content extraction, advanced NLP techniques, and interactive data visualizations to provide comprehensive news analysis across multiple categories.
-
-## 🚀 Features
-
-### 📊 **Multi-Dimensional Data Visualization**
-- Interactive charts and graphs using Plotly
-- Heatmap visualizations for topic analysis
-- Word cloud generation for keyword extraction
-- Real-time analytics dashboard
-
-### 🤖 **AI-Powered Content Analysis**
-- **Pegasus-XSum**: Advanced abstractive summarization
-- **T5-Base Fine-tuned**: News title classification
-- **SpaCy**: Named Entity Recognition (NER)
-- **NLTK**: Text preprocessing and analysis
-- **NetworkX**: Graph-based content analysis
-
-### 📰 **Comprehensive News Processing**
-- Multi-source news aggregation (NewsAPI, RSS feeds)
-- Full content extraction with fallback mechanisms
-- Topic classification across 8 categories
-- Multi-document summarization
-- Sentiment analysis and trend detection
-
-### 🎯 **Smart Content Categorization**
-- **Business**: Market trends, financial insights
-- **Entertainment**: Media, arts, cultural analysis  
-- **Health**: Medical, wellness insights
-- **Science**: Research, technological advances
-- **Technology**: AI, innovation, digital trends
-- **Politics**: Government, policy analysis
-- **Sports**: Athletic events, team analysis
-- **World**: International affairs, global news
-
-## 🛠️ Technology Stack
-
-### **Core Technologies**
-- **Python 3.8+**: Main programming language
-- **Transformers (Hugging Face)**: State-of-the-art NLP models
-- **PyTorch**: Deep learning framework
-- **Pandas & NumPy**: Data manipulation and analysis
-- **Plotly**: Interactive visualizations
-- **NetworkX**: Graph analysis and visualization
-
-### **NLP Models Used**
-1. **google/pegasus-xsum** (2.1GB)
-   - Abstractive text summarization
-   - Optimized for news content
-   - Generates concise, informative summaries
-
-2. **mrm8488/t5-base-finetuned-news-title-classification** (850MB)
-   - Fine-tuned T5 model for news categorization
-   - 8-category classification system
-   - High accuracy on news title classification
-
-3. **en_core_web_sm** (SpaCy)
-   - Named Entity Recognition
-   - Part-of-speech tagging
-   - Dependency parsing
-
-### **Web Technologies**
-- **HTML5/CSS3**: Modern, responsive interface
-- **JavaScript (ES6+)**: Interactive functionality
-- **Font Awesome**: Icon library
-- **Google Fonts**: Typography
-
-## 📦 Installation & Setup
-
-### **Prerequisites**
-- Python 3.8 or higher
-- Git
-- 4GB+ RAM (for model loading)
-- 5GB+ free disk space
-
-### **1. Clone the Repository**
-```bash
-git clone https://github.com/yourusername/News-Extractor-Summarizer.git
-cd News-Extractor-Summarizer
-```
-
-### **2. Create Virtual Environment**
-```bash
-# Windows
-python -m venv venv
-venv\Scripts\activate
-
-# macOS/Linux
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### **3. Install Dependencies**
-```bash
-pip install -r requirements.txt
-```
-
-### **4. Set Up Environment Variables**
-Create a `.env` file in the root directory:
-```env
-# Required API Keys
-NEWS_API=your_news_api_key_here
-```
-
-### **5. Download NLP Models**
-
-#### **Option A: Automatic Download (Recommended)**
-The models will be automatically downloaded on first run:
-```bash
-python main.py
-```
-
-#### **Option B: Manual Download**
-```bash
-# Create cache directory
-mkdir -p cache_dir/transformers
-
-# Download Pegasus-XSum model
-python -c "from transformers import PegasusForConditionalGeneration, AutoTokenizer; PegasusForConditionalGeneration.from_pretrained('google/pegasus-xsum', cache_dir='cache_dir/transformers'); AutoTokenizer.from_pretrained('google/pegasus-xsum', cache_dir='cache_dir/transformers')"
-
-# Download T5-Base Fine-tuned model
-python -c "from transformers import T5ForConditionalGeneration, AutoTokenizer; T5ForConditionalGeneration.from_pretrained('mrm8488/t5-base-finetuned-news-title-classification', cache_dir='cache_dir/transformers'); AutoTokenizer.from_pretrained('mrm8488/t5-base-finetuned-news-title-classification', cache_dir='cache_dir/transformers')"
-
-# Download SpaCy model
-python -m spacy download en_core_web_sm
-```
-
-### **6. Run the Application**
-
-#### **Backend Processing**
-```bash
-# Run the complete pipeline
-python main.py
-
-# Or run individual components
-python run.py
-```
-
-#### **Frontend Interface**
-Open `app/index.html` in your web browser or serve it using a local server:
-```bash
-# Using Python
-python -m http.server 8000
-
-# Using Node.js (if installed)
-npx serve app
-```
-
-## 🔧 Configuration
-
-### **Model Configuration**
-Models are configured in `src/utils/config.py`:
-
-```python
-# Summarization Model
-SUMMARIZATION_CONFIG = {
-    'model_name': 'google/pegasus-xsum',
-    'max_length': 150,
-    'num_beams': 4,
-    'temperature': 1.0
-}
-
-# Topic Classification Model
-TOPIC_MODELING_CONFIG = {
-    'model_path': 'cache_dir/transformers/mrm8488/t5-base-finetuned-news-title-classification',
-    'batch_size': 10
-}
-```
-
-### **API Configuration**
-```python
-# News API Settings
-NEWS_API_CONFIG = {
-    'query': 'business economy finance market...',
-    'language': 'en',
-    'sort_by': 'popularity',
-    'page_size': 100
-}
-```
-
-## 📁 Project Structure
-
-```
-News-Extractor-Summarizer/
-├── app/                    # Frontend web interface
-│   ├── index.html         # Main dashboard
-│   ├── script.js          # Interactive functionality
-│   └── style.css          # Styling
-├── src/                   # Backend source code
-│   ├── core/             # Core processing modules
-│   │   ├── content_extractor.py
-│   │   ├── graph_summarizer.py
-│   │   ├── news_crawler.py
-│   │   ├── summarizer.py
-│   │   └── topic_classifier.py
-│   ├── pipeline.py       # Main orchestration
-│   └── utils/            # Utilities and config
-├── cache_dir/            # Model cache (gitignored)
-├── dataset/              # Processed data (gitignored)
-├── output/               # Generated outputs (gitignored)
-├── main.py              # Entry point
-├── run.py               # Alternative runner
-└── requirements.txt     # Dependencies
-```
-
-## 🎯 Usage Examples
-
-### **Basic News Analysis**
-```python
-from src.pipeline import PipelineOrchestrator
-
-# Initialize and run pipeline
-orchestrator = PipelineOrchestrator()
-success = orchestrator.run_pipeline()
-```
-
-### **Custom Topic Analysis**
-```python
-from src.core.topic_classifier import TopicClassifier
-
-classifier = TopicClassifier()
-topic = classifier.classify_text("Your news article text here")
-print(f"Classified as: {topic}")
-```
-
-### **Multi-Document Summarization**
-```python
-from src.core.summarizer import MultiSummarizer
-
-summarizer = MultiSummarizer()
-summary = summarizer.summarize_text("Your long article text here")
-print(f"Summary: {summary}")
-```
-
-## 🔍 API Keys Setup
-
-### **NewsAPI**
-1. Visit [NewsAPI.org](https://newsapi.org/)
-2. Sign up for a free account
-3. Get your API key from the dashboard
-4. Add to `.env`: `NEWS_API=your_key_here`
-
-
-## 🚨 Troubleshooting
-
-### **Model Download Issues**
-```bash
-# Clear cache and retry
-rm -rf cache_dir/transformers/*
-python main.py
-```
-
-### **Memory Issues**
-- Reduce batch sizes in config
-- Use smaller models for testing
-- Ensure sufficient RAM (4GB+ recommended)
-
-### **API Rate Limits**
-- Implement retry mechanisms
-- Use multiple API keys
-- Respect rate limits in configuration
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- **Hugging Face** for the transformer models
-- **NewsAPI** for news data
-- **SpaCy** for NLP tools
-- **Plotly** for visualizations
+**NewsMelt** is an end-to-end news intelligence pipeline and editorial web dashboard. It fetches and extracts full-text news articles via **Tavily**, classifies stories across topics, summarizes each article with **Google Pegasus-XSum**, ranks central themes using a **LexRank-style TF-IDF cosine + LCS similarity graph**, and presents source-attributed briefings alongside network, heatmap, and keyword visualizations.
 
 ---
 
-**Made with ❤️ by Tuhin-SnapD**
+## Key Capabilities
 
-*Transform your news consumption with AI-powered insights and beautiful visualizations.*
+### News Extraction & Filtering
+- **Tavily News Search & Full-Text Extraction (`tavily-python`)**: Fetches recent news across Business, Technology, Health, Science, World, Politics, Sports, and Entertainment with pre-extracted `raw_content`.
+- **Article-Only URL Hygiene**: Filters out bare domain homepages, shallow section hubs, and social walls before extraction.
+- **`newspaper3k` + spaCy Fallback**: Uses Tavily's extracted text directly when available (`>= 80` words) and falls back to `newspaper3k` + `en_core_web_sm` sentence filtering when needed.
+
+### NLP Summarization & Graph Intelligence
+- **Topic Classification & Clustering**: Categorizes articles using `Title + Description` (`T5` checkpoint when available locally in `cache_dir/`, with keyword-based fallback across 8 categories).
+- **Multi-Document Abstractive Summarization**: Uses **`google/pegasus-xsum`** (with `hf_xet` fast Hugging Face Hub transfers) to summarize each article cleanly.
+- **LexRank Central Thread Selection**: Computes combined **TF-IDF cosine + Longest Common Subsequence (LCS)** sentence similarity, runs the power method over the normalized graph, and surfaces the most representative lead thread per topic.
+- **Structured JSON Briefings**: Writes `dataset/final/manifest.json` and per-topic `<topic>.json` files linking every AI summary back to its original headline, publisher domain, and source URL.
+
+### Editorial Web Dashboard (`app/`)
+- **Dynamic Topic Strip**: Auto-discovers populated topics and article counts from `dataset/final/manifest.json`.
+- **Source-Attributed Briefing Feed**: Displays the **LexRank Central Thread** highlight, interactive **keyword filter chips**, and article cards with publisher badges, clickable headlines, Pegasus summaries, and direct source links.
+- **Visualization Inspector & Lightbox**: Switch between **Network**, **Matrix**, and **Keywords** charts with click-to-zoom previews and JSON briefing export.
+
+---
+
+## Screenshots & Generated Visualizations
+
+### Editorial Briefing Workspace
+| Health Briefing & Similarity Network | Science Briefing & Top Keywords |
+| :---: | :---: |
+| ![Health News Intelligence Dashboard](docs/images/dashboard-health.png) | ![Science News Intelligence & Keywords](docs/images/dashboard-science-keywords.png) |
+
+### NLP & Graph Visualizations (`dataset/graphs/`)
+| Sentence Similarity Network | Pairwise Similarity Matrix | Top Keywords by Frequency |
+| :---: | :---: | :---: |
+| ![Sentence Similarity Network](docs/images/similarity-network.png) | ![Pairwise Sentence Similarity Heatmap](docs/images/similarity-heatmap.png) | ![Top Keywords by Frequency](docs/images/top-keywords.png) |
+
+---
+
+## Pipeline Architecture
+
+```mermaid
+flowchart LR
+    A["1. News Crawler<br/>(Tavily News Search)"] --> B["2. Content Extractor<br/>(Tavily raw_content + newspaper3k + spaCy)"]
+    B --> C["3. Topic Classifier<br/>(T5 / Keyword Fallback)"]
+    C --> D["4. Topic Clusterer<br/>(Per-Topic CSVs)"]
+    D --> E["5. Multi-Summarizer<br/>(google/pegasus-xsum)"]
+    E --> F["6. Graph Summarizer<br/>(LexRank + Plotly Charts + JSON)"]
+    F --> G["7. Web Dashboard<br/>(app/index.html)"]
+```
+
+---
+
+## Installation & Setup
+
+### Prerequisites
+- **Python 3.10+** (tested with Python 3.11)
+- **Tavily API key** ([tavily.com](https://tavily.com/) — free tier includes 1,000 monthly credits, no credit card required)
+- **4GB+ RAM** and **~5GB free disk space** (for `google/pegasus-xsum` and PyTorch)
+
+### 1. Clone the Repository
+```bash
+git clone https://github.com/Tuhin-SnapD/NewsMelt-Advance-News-Finder.git
+cd NewsMelt-Advance-News-Finder
+```
+
+### 2. Create a Virtual Environment & Install Dependencies
+```bash
+# Windows
+python -m venv .venv
+.venv\Scripts\activate
+
+# macOS / Linux
+python3 -m venv .venv
+source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+*(Or with `uv`: `uv venv .venv && uv pip install -r requirements.txt`)*
+
+### 3. Configure Environment Variables
+Copy `.env.example` to `.env` in the project root and add your Tavily API key:
+```env
+TAVILY_API_KEY=tvly-your_tavily_api_key_here
+```
+
+### 4. Validate Setup & Run the Pipeline
+```bash
+# Validate environment and API key
+python run.py --validate
+
+# Run the complete pipeline
+python main.py
+
+# Or use the CLI runner with options
+python run.py --no-prompt
+python run.py --query "artificial intelligence startups" --step news_crawler content_extractor
+python run.py --list-steps
+```
+On first run, `google/pegasus-xsum` and NLTK corpora (`stopwords`, `punkt`, `punkt_tab`) are downloaded automatically.
+
+### 5. Launch the Web Dashboard
+Serve the repository root with a local HTTP server (required so `app/script.js` can fetch `../dataset/final/` and `../dataset/graphs/`):
+```bash
+python -m http.server 8000
+```
+Then open **`http://localhost:8000/app/`** in your browser.
+
+---
+
+## Project Structure
+
+```text
+NewsMelt-Advance-News-Finder/
+├── app/                         # Editorial web briefing UI
+│   ├── index.html               # Dashboard layout & modals
+│   ├── script.js                # Dynamic manifest loader, keyword filtering & chart lightbox
+│   └── style.css                # Responsive editorial styles
+├── docs/
+│   └── images/                  # Screenshots and sample generated charts
+├── src/
+│   ├── core/
+│   │   ├── news_crawler.py      # Tavily news search & article URL filtering
+│   │   ├── content_extractor.py # Full-text extraction + spaCy sentence cleaning
+│   │   ├── topic_classifier.py  # 8-category classification (T5 / keyword fallback)
+│   │   ├── topic_clusterer.py   # Topic-wise CSV clustering
+│   │   ├── summarizer.py        # Pegasus-XSum abstractive summarization
+│   │   ├── graph_summarizer.py  # LexRank ranking, Plotly PNG charts & JSON briefings
+│   │   └── result_display.py    # Terminal/image result summary viewer
+│   ├── utils/
+│   │   ├── config.py            # Centralized config & TAVILY_API_KEY validation
+│   │   └── progress.py          # Rich console progress & status formatting
+│   └── pipeline.py              # PipelineOrchestrator coordinating all steps
+├── dataset/                     # Generated CSVs, summaries, JSON briefings & PNGs (gitignored)
+├── cache_dir/                   # Model cache directory (gitignored)
+├── main.py                      # One-command pipeline entrypoint
+├── run.py                       # CLI runner (--validate, --step, --query, --no-prompt)
+├── setup.py                     # Automated environment setup script
+├── requirements.txt             # Python dependencies
+├── .env.example                 # Environment variable template
+└── landing.png                  # Dashboard preview image
+```
+
+---
+
+## Generated Outputs (`dataset/`)
+- `dataset/raw/` — Raw Tavily results (`news_1.csv`), full extracted content (`news_with_full_content_2.csv`), and classified articles (`news_with_full_content_with_topic_3.csv`).
+- `dataset/topics/` — Per-topic CSV clusters (`business.csv`, `technology.csv`, `health.csv`, `science.csv`, etc.).
+- `dataset/multi-summaries/` — Per-article Pegasus summaries grouped by topic (`.txt`).
+- `dataset/final/` — LexRank top highlights (`.txt`), source-attributed JSON briefings (`<topic>.json`), and `manifest.json`.
+- `dataset/graphs/` — Generated `*.png` (Sentence Similarity Network), `*_heatmap.png` (Pairwise Similarity Matrix), and `*_wordcloud.png` (Top Keywords Bar Chart).
+
+---
+
+## License
+
+This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.

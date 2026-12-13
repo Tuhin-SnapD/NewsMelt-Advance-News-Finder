@@ -9,6 +9,7 @@ import requests
 import re
 import time
 import os
+import sys
 from pathlib import Path
 from typing import Optional, Dict, Any
 import logging
@@ -40,7 +41,7 @@ class ContentExtractor:
         except OSError:
             display_warning("Downloading spaCy English model...")
             import subprocess
-            subprocess.run(["python", "-m", "spacy", "download", "en_core_web_sm"], 
+            subprocess.run([sys.executable, "-m", "spacy", "download", "en_core_web_sm"], 
                          capture_output=True, check=True)
             return spacy.load("en_core_web_sm")
     
@@ -137,8 +138,8 @@ class ContentExtractor:
         
         # Normalize whitespace
         text = re.sub(r'\s+', ' ', text).strip()
-        # Remove unwanted characters but keep basic punctuation
-        text = re.sub(r'[^0-9a-zA-Z\s.,!?;:()]+', '', text)
+        # Remove unwanted characters while keeping standard editorial punctuation
+        text = re.sub(r"[^0-9a-zA-Z\s.,!?;:()'\"%$\-/]+", '', text)
         # Remove trailing punctuation
         text = re.sub(r'[.,!?;:()]+$', '', text)
         return text
@@ -154,16 +155,20 @@ class ContentExtractor:
             Dictionary with processed content
         """
         url = row_data['URL']
-        final_url = self.find_final_url(url)
+        existing_content = str(row_data.get('Content', '')) if pd.notna(row_data.get('Content')) else ''
         
-        # Extract content with retries
-        raw_content = ''
-        for attempt in range(AppConfig.CONTENT_EXTRACTION_CONFIG['max_retries']):
-            raw_content = self.get_article_content(final_url)
-            if raw_content.strip():
-                break
-            if attempt < AppConfig.CONTENT_EXTRACTION_CONFIG['max_retries'] - 1:
-                time.sleep(AppConfig.CONTENT_EXTRACTION_CONFIG['retry_delay'])
+        # Reuse pre-extracted full text (e.g., from Tavily raw_content) and only scrape as fallback
+        if len(existing_content.split()) >= 80:
+            raw_content = existing_content
+        else:
+            final_url = self.find_final_url(url)
+            raw_content = ''
+            for attempt in range(AppConfig.CONTENT_EXTRACTION_CONFIG['max_retries']):
+                raw_content = self.get_article_content(final_url)
+                if raw_content.strip():
+                    break
+                if attempt < AppConfig.CONTENT_EXTRACTION_CONFIG['max_retries'] - 1:
+                    time.sleep(AppConfig.CONTENT_EXTRACTION_CONFIG['retry_delay'])
         
         # Process content
         spacy_content = self.filter_content(raw_content)
@@ -208,8 +213,8 @@ class ContentExtractor:
             final_content = re.sub(r'\d{4} chars$', '', final_content)
         
         return {
-            'raw_full_content': raw_content_clean,
-            'spacy_full_content': spacy_content_clean,
+            'raw_full_content': raw_content_clean or final_content,
+            'spacy_full_content': spacy_content_clean or final_content,
             'final_full_content': final_content
         }
 

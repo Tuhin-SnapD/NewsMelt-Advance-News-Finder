@@ -1,658 +1,362 @@
-// Enhanced JavaScript for News Viewer with modern UI/UX features
-
-// DOM Elements
-const elements = {
-  btn1: document.getElementById("btn1"),
-  btn2: document.getElementById("btn2"),
-  btn3: document.getElementById("btn3"),
-  btn4: document.getElementById("btn4"),
-  exportBtn: document.getElementById("exportBtn"),
-  content: document.getElementById("content"),
-  image: document.getElementById("image"),
-  imageContainer: document.getElementById("image-container"),
-  loadingOverlay: document.getElementById("loadingOverlay"),
-  categoryBadge: document.getElementById("categoryBadge"),
-  timestamp: document.getElementById("timestamp"),
-  articlesCount: document.getElementById("articlesCount"),
-  topicsCount: document.getElementById("topicsCount"),
-  trendingScore: document.getElementById("trendingScore"),
-  lastUpdated: document.getElementById("lastUpdated"),
-  aboutLink: document.getElementById("aboutLink"),
-  aboutModal: document.getElementById("aboutModal"),
-  closeModal: document.getElementById("closeModal")
-};
-
-// Category configurations with available visualizations
-const categories = {
-  business: { 
-    text: "business.txt", 
-    main: "business.png", 
-    heatmap: "business_heatmap.png", 
-    wordcloud: "business_wordcloud.png",
-    icon: "fas fa-briefcase", 
-    color: "#10b981",
-    description: "Market trends & financial insights"
+const VIZ_META = {
+  network: {
+    suffix: '.png',
+    caption: 'Sentence similarity network (TF-IDF cosine + LCS). Node size shows shared connections; thicker edges mean stronger overlap.'
   },
-  entertainment: { 
-    text: "entertainment.txt", 
-    main: "entertainment.png", 
-    heatmap: "entertainment_heatmap.png", 
-    wordcloud: "entertainment_wordcloud.png",
-    icon: "fas fa-film", 
-    color: "#f59e0b",
-    description: "Media, arts & cultural analysis"
+  heatmap: {
+    suffix: '_heatmap.png',
+    caption: 'Pairwise cosine + LCS similarity matrix (0.00 to 1.00) across summarized topic sentences.'
   },
-  health: { 
-    text: "health.txt", 
-    main: "health.png", 
-    heatmap: "health_heatmap.png", 
-    wordcloud: "health_wordcloud.png",
-    icon: "fas fa-heartbeat", 
-    color: "#ef4444",
-    description: "Medical & wellness insights",
-    hasInsufficientContent: false
-  },
-  science: { 
-    text: "science.txt", 
-    main: "science.png", 
-    heatmap: "science_heatmap.png", 
-    wordcloud: "science_wordcloud.png",
-    icon: "fas fa-flask", 
-    color: "#8b5cf6",
-    description: "Research & technological advances",
-    hasInsufficientContent: false
+  keywords: {
+    suffix: '_wordcloud.png',
+    caption: 'Most frequent non-stopword terms appearing across this topic’s Pegasus summaries.'
   }
 };
 
-// Current state
-let currentCategory = null;
-let currentVizType = 'main';
+const TOPIC_ICONS = {
+  business: 'fa-briefcase',
+  technology: 'fa-microchip',
+  health: 'fa-heart-pulse',
+  science: 'fa-flask',
+  world: 'fa-globe',
+  politics: 'fa-landmark',
+  sports: 'fa-trophy',
+  entertainment: 'fa-film',
+  general: 'fa-newspaper'
+};
 
-// Event Listeners
-document.addEventListener('DOMContentLoaded', function() {
-  console.log('DOM loaded, setting up event listeners...'); // Debug log
-  console.log('Found elements:', {
-    btn1: !!elements.btn1,
-    btn2: !!elements.btn2,
-    btn3: !!elements.btn3,
-    btn4: !!elements.btn4
-  }); // Debug log
-  
-  // Add enhanced click handlers with animations
-  if (elements.btn1) {
-    elements.btn1.addEventListener("click", () => {
-      addClickAnimation(elements.btn1);
-      loadCategory("business");
-    });
-  } else {
-    console.error('Business button (btn1) not found in DOM');
-  }
-  
-  if (elements.btn2) {
-    elements.btn2.addEventListener("click", () => {
-      addClickAnimation(elements.btn2);
-      loadCategory("entertainment");
-    });
-  } else {
-    console.error('Entertainment button (btn2) not found in DOM');
-  }
-  
-  if (elements.btn3) {
-    elements.btn3.addEventListener("click", () => {
-      addClickAnimation(elements.btn3);
-      loadCategory("health");
-    });
-  } else {
-    console.error('Health button (btn3) not found in DOM');
-  }
-  if (elements.btn4) {
-    elements.btn4.addEventListener("click", () => {
-      console.log('Science button clicked!'); // Debug log
-      addClickAnimation(elements.btn4);
-      loadCategory("science");
-    });
-  } else {
-    console.error('Science button (btn4) not found in DOM');
-  }
-  
-  elements.exportBtn.addEventListener("click", exportReport);
-  elements.aboutLink.addEventListener("click", showAboutModal);
-  elements.closeModal.addEventListener("click", hideAboutModal);
-  
-  // Visualization tab handlers
-  document.querySelectorAll('.viz-tab').forEach(tab => {
-    tab.addEventListener('click', (e) => {
-      e.preventDefault();
-      const vizType = tab.dataset.viz;
-      console.log('Switching to visualization:', vizType); // Debug log
-      switchVisualization(vizType);
-    });
-  });
-  
-  // Initialize with placeholder content
-  showPlaceholder();
-  
-  // Add welcome animation
-  setTimeout(() => {
-    document.querySelector('.header').style.animation = 'fadeIn 1s ease-out';
-  }, 100);
-  
-  // Ensure visualization tabs are properly set up (fallback)
-  setTimeout(() => {
-    setupVisualizationTabs();
-  }, 200);
-});
+const state = {
+  topics: [],
+  activeTopic: null,
+  activeData: null,
+  activeViz: 'network',
+  activeKeyword: null,
+  currentChartUrl: null
+};
 
-// Add click animation function
-function addClickAnimation(element) {
-  element.style.animation = 'bounce 0.6s ease-in-out';
-  setTimeout(() => {
-    element.style.animation = '';
-  }, 600);
+const el = {
+  topicBar: document.getElementById('topicBar'),
+  runTimestamp: document.getElementById('runTimestamp'),
+  exportBtn: document.getElementById('exportBtn'),
+  aboutBtn: document.getElementById('aboutBtn'),
+  aboutModal: document.getElementById('aboutModal'),
+  closeModal: document.getElementById('closeModal'),
+  chartModal: document.getElementById('chartModal'),
+  chartModalTitle: document.getElementById('chartModalTitle'),
+  chartModalBody: document.getElementById('chartModalBody'),
+  closeChartModal: document.getElementById('closeChartModal'),
+  metricArticles: document.getElementById('metricArticles'),
+  metricSources: document.getElementById('metricSources'),
+  metricWords: document.getElementById('metricWords'),
+  metricTopKeyword: document.getElementById('metricTopKeyword'),
+  topicKicker: document.getElementById('topicKicker'),
+  topicTitle: document.getElementById('topicTitle'),
+  leadQuote: document.getElementById('leadQuote'),
+  keywordsRow: document.getElementById('keywordsRow'),
+  keywordChips: document.getElementById('keywordChips'),
+  filterStatus: document.getElementById('filterStatus'),
+  filterLabel: document.getElementById('filterLabel'),
+  clearFilterBtn: document.getElementById('clearFilterBtn'),
+  feedCount: document.getElementById('feedCount'),
+  articleFeed: document.getElementById('articleFeed'),
+  vizCaption: document.getElementById('vizCaption'),
+  vizStage: document.getElementById('vizStage'),
+  vizZoomHint: document.getElementById('vizZoomHint'),
+  zoomBtn: document.getElementById('zoomBtn')
+};
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
-// Setup visualization tabs with proper event listeners
-function setupVisualizationTabs() {
-  const tabs = document.querySelectorAll('.viz-tab');
-  console.log('Setting up visualization tabs, found:', tabs.length); // Debug log
-  
-  tabs.forEach(tab => {
-    // Remove any existing listeners to prevent duplicates
-    tab.removeEventListener('click', handleVizTabClick);
-    // Add new listener
-    tab.addEventListener('click', handleVizTabClick);
-  });
+function titleCase(slug) {
+  return slug.charAt(0).toUpperCase() + slug.slice(1);
 }
 
-// Handle visualization tab clicks
-function handleVizTabClick(e) {
-  e.preventDefault();
-  e.stopPropagation();
-  
-  const vizType = this.dataset.viz;
-  console.log('Visualization tab clicked:', vizType); // Debug log
-  
-  if (vizType) {
-    switchVisualization(vizType);
-  }
-}
-
-// Utility Functions
-function showLoading() {
-  elements.loadingOverlay.classList.add('show');
-}
-
-function hideLoading() {
-  elements.loadingOverlay.classList.remove('show');
-}
-
-function showPlaceholder() {
-  elements.content.innerHTML = `
-    <div class="placeholder">
-      <i class="fas fa-chart-bar"></i>
-      <p>Select a category above to view comprehensive news analysis with data visualizations</p>
-    </div>
-  `;
-  elements.imageContainer.innerHTML = `
-    <div class="image-placeholder">
-      <i class="fas fa-chart-pie"></i>
-      <p>Select a category to view visualizations</p>
-    </div>
-  `;
-  updateAnalytics({ articles: 0, topics: 0, trending: 0, updated: '-' });
-}
-
-function showError(message) {
-  elements.content.innerHTML = `
-    <div class="error-message">
-      <i class="fas fa-exclamation-triangle"></i>
-      <p>${message}</p>
-    </div>
-  `;
-}
-
-function updateContentTitle(category) {
-  const contentTitle = document.querySelector('.content-title');
-  if (contentTitle) {
-    contentTitle.textContent = `${category.charAt(0).toUpperCase() + category.slice(1)} News Analysis Dashboard`;
-  }
-}
-
-function updateCategoryBadge(category) {
-  if (elements.categoryBadge) {
-    elements.categoryBadge.textContent = category.charAt(0).toUpperCase() + category.slice(1);
-  }
-}
-
-function updateTimestamp() {
-  if (elements.timestamp) {
-    const now = new Date();
-    elements.timestamp.textContent = now.toLocaleString();
-  }
-}
-
-function updateAnalytics(data) {
-  if (elements.articlesCount) elements.articlesCount.textContent = data.articles;
-  if (elements.topicsCount) elements.topicsCount.textContent = data.topics;
-  if (elements.trendingScore) elements.trendingScore.textContent = data.trending + '%';
-  if (elements.lastUpdated) elements.lastUpdated.textContent = data.updated;
-}
-
-function animateContent() {
-  const contentCard = document.querySelector('.content-card');
-  contentCard.style.animation = 'none';
-  contentCard.offsetHeight; // Trigger reflow
-  contentCard.style.animation = 'fadeIn 0.6s ease-out';
-}
-
-// Load category data
-async function loadCategory(categoryName) {
+async function init() {
+  bindEvents();
   try {
-    console.log('loadCategory called with:', categoryName); // Debug log
-    showLoading();
-    currentCategory = categoryName;
-    const category = categories[categoryName];
-    console.log('Category config:', category); // Debug log
-    
-    updateContentTitle(categoryName);
-    updateCategoryBadge(categoryName);
-    updateTimestamp();
-    
-    // Clear previous content
-    elements.content.innerHTML = '';
-    elements.imageContainer.innerHTML = '';
-    
-    // Check if category has insufficient content
-    if (category.hasInsufficientContent) {
-      elements.content.innerHTML = `
-        <div class="news-content">
-          <div class="insufficient-content">
-            <i class="fas fa-exclamation-triangle"></i>
-            <h4>Insufficient Content Available</h4>
-            <p>There isn't enough ${categoryName} news content available for analysis at the moment.</p>
-            <div class="insufficient-content-actions">
-              <p><strong>To fix this issue:</strong></p>
-              <ol>
-                <li>Set up your API keys in the <code>.env</code> file</li>
-                <li>Run the news pipeline: <code>python run.py</code></li>
-                <li>Or try another category that has available data</li>
-              </ol>
-              <div class="category-suggestion">
-                <p><strong>Available categories with data:</strong></p>
-                <div class="suggestion-buttons">
-                  <button onclick="loadCategory('business')" class="suggestion-btn">
-                    <i class="fas fa-briefcase"></i> Business
-                  </button>
-                  <button onclick="loadCategory('entertainment')" class="suggestion-btn">
-                    <i class="fas fa-film"></i> Entertainment
-                  </button>
-                  <button onclick="loadCategory('science')" class="suggestion-btn">
-                    <i class="fas fa-flask"></i> Science
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      `;
-      
-      // Show placeholder for visualizations
-      elements.imageContainer.innerHTML = `
-        <div class="image-placeholder">
-          <i class="fas fa-chart-line"></i>
-          <p>No visualizations available</p>
-          <small>Content needs to be generated first</small>
-        </div>
-      `;
-      
-      // Update analytics for insufficient content
-      updateAnalytics({ articles: 0, topics: 0, trending: 0, updated: 'No data' });
-      
-    } else {
-      // Fetch text and main visualization concurrently (if available)
-      const promises = [fetch(`../dataset/final/${category.text}`)];
-      
-      if (category.main) {
-        promises.push(fetch(`../dataset/graphs/${category.main}`));
-      }
-      
-      const responses = await Promise.allSettled(promises);
-      const textResponse = responses[0];
-      const imageResponse = category.main ? responses[1] : { status: 'rejected' };
-      
-      // Handle text response
-      if (textResponse.status === 'fulfilled' && textResponse.value.ok) {
-        const text = await textResponse.value.text();
-        
-        // Check if content is insufficient
-        if (text.includes("Insufficient content") || text.trim().length < 20 || text.includes("Unable to load")) {
-          elements.content.innerHTML = `
-            <div class="news-content">
-              <div class="insufficient-content">
-                <i class="fas fa-exclamation-triangle"></i>
-                <h4>Insufficient Content</h4>
-                <p>There isn't enough ${categoryName} news content available for analysis at the moment. Please try another category or check back later.</p>
-                <div class="insufficient-content-actions">
-                  <p><strong>To fix this issue:</strong></p>
-                  <ol>
-                    <li>Set up your API keys in the <code>.env</code> file</li>
-                    <li>Run the news pipeline: <code>python run.py</code></li>
-                    <li>Or try another category that has available data</li>
-                  </ol>
-                  <div class="category-suggestion">
-                    <p><strong>Available categories with data:</strong></p>
-                    <div class="suggestion-buttons">
-                      <button onclick="loadCategory('business')" class="suggestion-btn">
-                        <i class="fas fa-briefcase"></i> Business
-                      </button>
-                      <button onclick="loadCategory('entertainment')" class="suggestion-btn">
-                        <i class="fas fa-film"></i> Entertainment
-                      </button>
-                      <button onclick="loadCategory('science')" class="suggestion-btn">
-                        <i class="fas fa-flask"></i> Science
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          `;
-        } else {
-          // Format the text with proper line breaks and paragraphs
-          const formattedText = text
-            .replace(/\. /g, '.\n\n')
-            .replace(/\n\n+/g, '\n\n')
-            .trim();
-          
-          elements.content.innerHTML = `
-            <div class="news-content">
-              <p>${formattedText}</p>
-            </div>
-          `;
-        }
-      } else {
-        showError(`Unable to load ${categoryName} news content. Please try again.`);
-      }
-      
-      // Handle image response
-      if (imageResponse.status === 'fulfilled' && imageResponse.value.ok) {
-        const imageBlob = await imageResponse.value.blob();
-        const imageURL = URL.createObjectURL(imageBlob);
-        elements.imageContainer.innerHTML = `<img id="image" src="${imageURL}" alt="${categoryName} visualization" class="news-image" />`;
-        
-        // Add loading animation for image
-        const img = elements.imageContainer.querySelector('#image');
-        if (img) {
-          img.onload = function() {
-            this.style.opacity = '0';
-            this.style.transform = 'scale(0.95)';
-            setTimeout(() => {
-              this.style.transition = 'all 0.3s ease-out';
-              this.style.opacity = '1';
-              this.style.transform = 'scale(1)';
-            }, 100);
-          };
-          
-          // Handle image load errors
-          img.onerror = function() {
-            elements.imageContainer.innerHTML = `
-              <div class="image-placeholder">
-                <i class="fas fa-image"></i>
-                <p>No visualization available</p>
-                <small>Image failed to load</small>
-              </div>
-            `;
-          };
-        }
-      } else {
-        // Show placeholder for missing image
-        elements.imageContainer.innerHTML = `
-          <div class="image-placeholder">
-            <i class="fas fa-image"></i>
-            <p>No visualization available</p>
-            <small>File not found</small>
-          </div>
-        `;
-      }
-      
-      // Update analytics with mock data
-      const mockAnalytics = {
-        articles: Math.floor(Math.random() * 50) + 20,
-        topics: Math.floor(Math.random() * 15) + 5,
-        trending: Math.floor(Math.random() * 40) + 60,
-        updated: new Date().toLocaleString()
-      };
-      updateAnalytics(mockAnalytics);
+    const res = await fetch(`../dataset/final/manifest.json?t=${Date.now()}`);
+    if (!res.ok) throw new Error('manifest not found');
+    const manifest = await res.json();
+    state.topics = (manifest.topics || []).filter(t => t.article_count > 0);
+
+    if (manifest.updated_at && el.runTimestamp) {
+      const dt = new Date(manifest.updated_at);
+      el.runTimestamp.innerHTML = `<i class="fas fa-circle-check"></i><span>Updated ${dt.toLocaleString()}</span>`;
     }
-    
-    // Animate content appearance
-    animateContent();
-    
-    // Ensure visualization tabs are properly set up after loading content
-    setupVisualizationTabs();
-    
-    // Scroll to content smoothly
-    document.querySelector('.content-section').scrollIntoView({ 
-      behavior: 'smooth', 
-      block: 'start' 
-    });
-    
-  } catch (error) {
-    console.error('Error loading category:', error);
-    showError('An unexpected error occurred. Please try again.');
-  } finally {
-    hideLoading();
+
+    renderTopicBar();
+    if (state.topics.length > 0) {
+      await selectTopic(state.topics[0].topic);
+    } else {
+      el.topicBar.innerHTML = '<span class="topic-loading">No summarized topics found. Run python main.py first.</span>';
+      el.articleFeed.innerHTML = '<div class="empty-state">No articles available yet.</div>';
+    }
+  } catch (err) {
+    el.topicBar.innerHTML = '<span class="topic-loading">Unable to load dataset/final/manifest.json</span>';
+    el.articleFeed.innerHTML = '<div class="empty-state">Run <code>python main.py</code> to generate topic briefings.</div>';
   }
 }
 
-// Switch visualization type
-async function switchVisualization(vizType) {
-  console.log('switchVisualization called with:', vizType); // Debug log
-  console.log('currentCategory:', currentCategory); // Debug log
-  
-  if (!currentCategory) {
-    console.log('No current category selected'); // Debug log
+function bindEvents() {
+  document.querySelectorAll('.viz-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      const viz = tab.dataset.viz;
+      if (viz && viz !== state.activeViz) {
+        switchViz(viz);
+      }
+    });
+  });
+
+  el.clearFilterBtn.addEventListener('click', () => {
+    state.activeKeyword = null;
+    renderKeywords();
+    renderArticles();
+  });
+
+  el.exportBtn.addEventListener('click', exportBriefing);
+  el.aboutBtn.addEventListener('click', () => el.aboutModal.classList.add('show'));
+  el.closeModal.addEventListener('click', () => el.aboutModal.classList.remove('show'));
+  el.aboutModal.addEventListener('click', (e) => {
+    if (e.target === el.aboutModal) el.aboutModal.classList.remove('show');
+  });
+
+  el.zoomBtn.addEventListener('click', openChartLightbox);
+  el.closeChartModal.addEventListener('click', () => el.chartModal.classList.remove('show'));
+  el.chartModal.addEventListener('click', (e) => {
+    if (e.target === el.chartModal) el.chartModal.classList.remove('show');
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      el.aboutModal.classList.remove('show');
+      el.chartModal.classList.remove('show');
+    }
+  });
+}
+
+function renderTopicBar() {
+  el.topicBar.innerHTML = state.topics.map(t => {
+    const icon = TOPIC_ICONS[t.topic] || 'fa-newspaper';
+    const isActive = t.topic === state.activeTopic ? 'active' : '';
+    return `
+      <button type="button" class="topic-pill ${isActive}" data-topic="${escapeHtml(t.topic)}">
+        <i class="fas ${icon}"></i>
+        <span>${escapeHtml(titleCase(t.topic))}</span>
+        <span class="pill-count">${t.article_count}</span>
+      </button>
+    `;
+  }).join('');
+
+  el.topicBar.querySelectorAll('.topic-pill').forEach(btn => {
+    btn.addEventListener('click', () => selectTopic(btn.dataset.topic));
+  });
+}
+
+async function selectTopic(topicSlug) {
+  state.activeTopic = topicSlug;
+  state.activeKeyword = null;
+  el.topicBar.querySelectorAll('.topic-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.topic === topicSlug);
+  });
+
+  el.topicKicker.textContent = `${topicSlug.toUpperCase()} BRIEFING`;
+  el.topicTitle.textContent = `${titleCase(topicSlug)} News Intelligence`;
+  el.exportBtn.disabled = true;
+
+  try {
+    const res = await fetch(`../dataset/final/${topicSlug}.json?t=${Date.now()}`);
+    if (!res.ok) throw new Error('Topic JSON not found');
+    const data = await res.json();
+    state.activeData = data;
+
+    const articles = data.articles || [];
+    const uniqueDomains = new Set(articles.map(a => a.domain).filter(Boolean));
+    const totalWords = articles
+      .map(a => a.summary || '')
+      .join(' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean).length;
+    const topKw = (data.top_keywords || [])[0];
+
+    el.metricArticles.textContent = String(articles.length);
+    el.metricSources.textContent = String(uniqueDomains.size || articles.length);
+    el.metricWords.textContent = String(totalWords);
+    el.metricTopKeyword.textContent = topKw ? `${topKw.word} (${topKw.count})` : '—';
+
+    const highlight = (data.top_highlight || '').trim();
+    el.leadQuote.textContent =
+      highlight && !highlight.includes('Insufficient content')
+        ? highlight
+        : (articles[0]?.summary || 'No summary highlight available.');
+
+    el.exportBtn.disabled = articles.length === 0;
+    renderKeywords();
+    renderArticles();
+    await switchViz(state.activeViz);
+  } catch (err) {
+    el.articleFeed.innerHTML = `<div class="empty-state">Unable to load briefing for ${escapeHtml(topicSlug)}.</div>`;
+  }
+}
+
+function renderKeywords() {
+  const kws = state.activeData?.top_keywords || [];
+  if (kws.length === 0) {
+    el.keywordsRow.hidden = true;
+    el.filterStatus.hidden = true;
+    el.filterLabel.textContent = '';
     return;
   }
-  
-  // Update active tab
-  document.querySelectorAll('.viz-tab').forEach(tab => {
-    tab.classList.remove('active');
+
+  el.keywordsRow.hidden = false;
+  el.keywordChips.innerHTML = kws.map(k => {
+    const activeClass = state.activeKeyword === k.word ? 'active' : '';
+    return `
+      <button type="button" class="keyword-chip ${activeClass}" data-kw="${escapeHtml(k.word)}">
+        <span>${escapeHtml(k.word)}</span>
+        <span>(${k.count})</span>
+      </button>
+    `;
+  }).join('');
+
+  el.keywordChips.querySelectorAll('.keyword-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const kw = chip.dataset.kw;
+      state.activeKeyword = state.activeKeyword === kw ? null : kw;
+      renderKeywords();
+      renderArticles();
+    });
   });
-  
-  const activeTab = document.querySelector(`[data-viz="${vizType}"]`);
-  if (activeTab) {
-    activeTab.classList.add('active');
-    console.log('Updated active tab to:', vizType); // Debug log
+
+  if (state.activeKeyword) {
+    el.filterStatus.hidden = false;
+    el.filterLabel.textContent = `Filtered by "${state.activeKeyword}"`;
   } else {
-    console.log('Could not find tab with data-viz:', vizType); // Debug log
+    el.filterStatus.hidden = true;
+    el.filterLabel.textContent = '';
   }
-  
-  currentVizType = vizType;
-  const category = categories[currentCategory];
-  const imageFile = category[vizType];
-  
-  console.log('Category:', category); // Debug log
-  console.log('Image file:', imageFile); // Debug log
-  
-  if (!imageFile) {
-    elements.imageContainer.innerHTML = `
-      <div class="image-placeholder">
-        <i class="fas fa-exclamation-triangle"></i>
-        <p>Visualization not available for this category</p>
-        <small>Try another category that has data visualizations</small>
+}
+
+function renderArticles() {
+  const articles = state.activeData?.articles || [];
+  const kw = state.activeKeyword?.toLowerCase();
+  const filtered = kw
+    ? articles.filter(a =>
+        `${a.title} ${a.summary}`.toLowerCase().includes(kw)
+      )
+    : articles;
+
+  el.feedCount.textContent = kw
+    ? `${filtered.length} of ${articles.length} articles`
+    : `${articles.length} ${articles.length === 1 ? 'article' : 'articles'}`;
+
+  if (filtered.length === 0) {
+    el.articleFeed.innerHTML = '<div class="empty-state">No articles match that keyword filter.</div>';
+    return;
+  }
+
+  el.articleFeed.innerHTML = filtered.map(article => {
+    const domain = article.domain || 'source';
+    const hasUrl = article.url && article.url.startsWith('http');
+    const titleMarkup = hasUrl
+      ? `<a href="${escapeHtml(article.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(article.title)}</a>`
+      : escapeHtml(article.title);
+    const linkMarkup = hasUrl
+      ? `<a class="source-link" href="${escapeHtml(article.url)}" target="_blank" rel="noopener noreferrer">Read source <i class="fas fa-arrow-up-right-from-square"></i></a>`
+      : '';
+
+    return `
+      <article class="article-card">
+        <div class="article-meta">
+          <span class="source-badge">
+            <i class="fas fa-globe"></i>
+            <span>${escapeHtml(domain)}</span>
+          </span>
+          ${linkMarkup}
+        </div>
+        <h4 class="article-title">${titleMarkup}</h4>
+        <p class="article-summary">${escapeHtml(article.summary)}</p>
+      </article>
+    `;
+  }).join('');
+}
+
+async function switchViz(vizType) {
+  state.activeViz = vizType;
+  document.querySelectorAll('.viz-tab').forEach(tab => {
+    const active = tab.dataset.viz === vizType;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+
+  const meta = VIZ_META[vizType];
+  el.vizCaption.textContent = meta.caption;
+
+  if (!state.activeTopic) return;
+  const available = state.activeData?.visualizations?.[vizType];
+  if (available === false) {
+    state.currentChartUrl = null;
+    el.vizStage.innerHTML = `
+      <div class="empty-state">
+        Not enough multi-sentence articles in <strong>${escapeHtml(titleCase(state.activeTopic))}</strong> to build a similarity ${escapeHtml(vizType)} chart.
       </div>
     `;
+    el.vizZoomHint.hidden = true;
     return;
   }
-  
+
+  el.vizStage.innerHTML = '<div class="empty-state">Loading visualization…</div>';
+  el.vizZoomHint.hidden = true;
+  const imgUrl = `../dataset/graphs/${state.activeTopic}${meta.suffix}?t=${Date.now()}`;
+
   try {
-    showLoading();
-    
-    const response = await fetch(`../dataset/graphs/${imageFile}`);
-    
-    if (response.ok) {
-      const imageBlob = await response.blob();
-      const imageURL = URL.createObjectURL(imageBlob);
-      elements.imageContainer.innerHTML = `<img id="image" src="${imageURL}" alt="${currentCategory} ${vizType}" class="news-image" />`;
-      
-      // Add loading animation for image
-      const img = elements.imageContainer.querySelector('#image');
-      if (img) {
-        img.onload = function() {
-          this.style.opacity = '0';
-          this.style.transform = 'scale(0.95)';
-          setTimeout(() => {
-            this.style.transition = 'all 0.3s ease-out';
-            this.style.opacity = '1';
-            this.style.transform = 'scale(1)';
-          }, 100);
-        };
-        
-        // Handle image load errors
-        img.onerror = function() {
-          elements.imageContainer.innerHTML = `
-            <div class="image-placeholder">
-              <i class="fas fa-image"></i>
-              <p>Visualization not available</p>
-              <small>Image failed to load</small>
-            </div>
-          `;
-        };
-      }
-    } else {
-      elements.imageContainer.innerHTML = `
-        <div class="image-placeholder">
-          <i class="fas fa-image"></i>
-          <p>Visualization not available</p>
-          <small>File not found</small>
-        </div>
-      `;
+    const res = await fetch(imgUrl);
+    if (!res.ok) throw new Error('Image not found');
+    const blob = await res.blob();
+    if (state.currentChartUrl) {
+      URL.revokeObjectURL(state.currentChartUrl);
     }
-  } catch (error) {
-    console.error('Error loading visualization:', error);
-    elements.imageContainer.innerHTML = `
-      <div class="image-placeholder">
-        <i class="fas fa-exclamation-triangle"></i>
-        <p>Error loading visualization</p>
-        <small>Network error</small>
+    const objUrl = URL.createObjectURL(blob);
+    state.currentChartUrl = objUrl;
+
+    el.vizStage.innerHTML = `<img src="${objUrl}" alt="${escapeHtml(state.activeTopic)} ${escapeHtml(vizType)} chart" />`;
+    el.vizStage.querySelector('img').addEventListener('click', openChartLightbox);
+    el.vizZoomHint.hidden = false;
+  } catch {
+    state.currentChartUrl = null;
+    el.vizStage.innerHTML = `
+      <div class="empty-state">
+        Not enough multi-sentence articles in <strong>${escapeHtml(titleCase(state.activeTopic))}</strong> to build a similarity ${escapeHtml(vizType)} chart.
       </div>
     `;
-  } finally {
-    hideLoading();
+    el.vizZoomHint.hidden = true;
   }
 }
 
-// Export report functionality
-function exportReport() {
-  if (!currentCategory) {
-    alert('Please select a category first to export a report.');
-    return;
-  }
-  
-  const category = categories[currentCategory];
-  const reportData = {
-    category: currentCategory,
-    timestamp: new Date().toISOString(),
-    visualization: currentVizType,
-    analytics: {
-      articles: elements.articlesCount.textContent,
-      topics: elements.topicsCount.textContent,
-      trending: elements.trendingScore.textContent,
-      updated: elements.lastUpdated.textContent
-    }
-  };
-  
-  const blob = new Blob([JSON.stringify(reportData, null, 2)], { type: 'application/json' });
+function openChartLightbox() {
+  if (!state.currentChartUrl) return;
+  el.chartModalTitle.textContent = `${titleCase(state.activeTopic)} — ${titleCase(state.activeViz)} View`;
+  el.chartModalBody.innerHTML = `<img src="${state.currentChartUrl}" alt="Full-size chart preview" />`;
+  el.chartModal.classList.add('show');
+}
+
+function exportBriefing() {
+  if (!state.activeData) return;
+  const blob = new Blob([JSON.stringify(state.activeData, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${currentCategory}_news_report_${new Date().toISOString().split('T')[0]}.json`;
+  a.download = `newsmelt_${state.activeTopic}_briefing.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  
-  // Show success feedback
-  const exportBtn = elements.exportBtn;
-  const originalText = exportBtn.innerHTML;
-  exportBtn.innerHTML = '<i class="fas fa-check"></i><span>Exported!</span>';
-  exportBtn.style.background = 'linear-gradient(135deg, #10b981, #34d399)';
-  
-  setTimeout(() => {
-    exportBtn.innerHTML = originalText;
-    exportBtn.style.background = 'linear-gradient(135deg, var(--secondary-color), #34d399)';
-  }, 2000);
 }
 
-// Modal functions
-function showAboutModal() {
-  elements.aboutModal.classList.add('show');
-  document.body.style.overflow = 'hidden';
-}
-
-function hideAboutModal() {
-  elements.aboutModal.classList.remove('show');
-  document.body.style.overflow = 'auto';
-}
-
-// Close modal when clicking outside
-elements.aboutModal.addEventListener('click', (e) => {
-  if (e.target === elements.aboutModal) {
-    hideAboutModal();
-  }
-});
-
-
-
-
-
-
-
-// Add keyboard navigation support
-document.addEventListener('keydown', function(event) {
-  if (event.key === 'Escape') {
-    hideLoading();
-    hideAboutModal();
-  }
-  
-  // Add number keys for quick category selection
-  if (event.key >= '1' && event.key <= '4') {
-    const categoryIndex = parseInt(event.key) - 1;
-    const categoryButtons = [elements.btn1, elements.btn2, elements.btn3, elements.btn4];
-    const categoryNames = ['business', 'entertainment', 'health', 'science'];
-    
-    if (categoryButtons[categoryIndex]) {
-      // Add click animation
-      categoryButtons[categoryIndex].style.animation = 'bounce 0.6s ease-in-out';
-      setTimeout(() => {
-        categoryButtons[categoryIndex].style.animation = '';
-      }, 600);
-      
-      loadCategory(categoryNames[categoryIndex]);
-    }
-  }
-});
-
-// Add touch/swipe support for mobile
-let touchStartX = 0;
-let touchEndX = 0;
-
-document.addEventListener('touchstart', function(event) {
-  touchStartX = event.changedTouches[0].screenX;
-});
-
-document.addEventListener('touchend', function(event) {
-  touchEndX = event.changedTouches[0].screenX;
-  handleSwipe();
-});
-
-function handleSwipe() {
-  const swipeThreshold = 50;
-  const diff = touchStartX - touchEndX;
-  
-  if (Math.abs(diff) > swipeThreshold) {
-    // Swipe detected - could be used for category navigation
-    console.log('Swipe detected:', diff > 0 ? 'left' : 'right');
-  }
-}
+document.addEventListener('DOMContentLoaded', init);

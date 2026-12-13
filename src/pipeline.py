@@ -72,7 +72,7 @@ class PipelineOrchestrator:
             crawler = NewsCrawler()
             
             # Use the configuration that was already set up
-            config = Config.NEWS_API_CONFIG.copy()
+            config = Config.TAVILY_CONFIG.copy()
             
             # Fetch articles
             articles = crawler.fetch_articles(config)

@@ -48,7 +48,8 @@ TOPIC_KEYWORDS = {
     'science': [
         'science', 'research', 'study', 'scientific', 'discovery', 'experiment', 
         'laboratory', 'scientist', 'physics', 'chemistry', 'biology', 'space',
-        'climate', 'environment', 'study', 'publication', 'journal'
+        'nasa', 'rocket', 'telescope', 'planet', 'quantum', 'climate', 'environment',
+        'genetics', 'genome', 'fossil', 'astronomy', 'ocean', 'ecological'
     ],
     'world': [
         'world', 'international', 'global', 'foreign', 'diplomacy', 'treaty',
@@ -215,7 +216,11 @@ def main() -> None:
     with ProgressManager("Classifying articles", len(df)) as progress:
         for i in range(0, len(df), batch_size):
             batch_end = min(i + batch_size, len(df))
-            batch_texts = df.iloc[i:batch_end]['Title'].tolist()
+            batch_rows = df.iloc[i:batch_end]
+            batch_texts = [
+                f"{row.get('Title', '')} {row.get('Description', '')}".strip()
+                for _, row in batch_rows.iterrows()
+            ]
             
             # Classify batch
             batch_topics = process_batch(classifier, batch_texts)

@@ -35,21 +35,21 @@ def get_user_query():
     
     return user_query
 
-def update_config_with_user_input(query: str):
+def update_config_with_user_input(query: str, custom_query: bool = False):
     """Update configuration with user input and default date range"""
     # Set the query
-    Config.NEWS_API_CONFIG['query'] = query
+    Config.TAVILY_CONFIG['query'] = query
+    if custom_query:
+        Config.TAVILY_CONFIG['queries'] = [query]
     
-    # Set default date range to last 15 days
+    # Set default lookback window to last 15 days
+    Config.TAVILY_CONFIG['days'] = 15
+    
     end_date = datetime.now()
     start_date = end_date - timedelta(days=15)
     
-    Config.NEWS_API_CONFIG['from_date'] = start_date.strftime('%Y-%m-%d')
-    Config.NEWS_API_CONFIG['to_date'] = end_date.strftime('%Y-%m-%d')
-    Config.NEWS_API_CONFIG['language'] = 'en'
-    
     print(f"\n📅 Date Range: {start_date.strftime('%Y-%m-%d')} to {end_date.strftime('%Y-%m-%d')} (Last 15 days)")
-    print(f"🌐 Language: English")
+    print(f"🌐 Topic: {Config.TAVILY_CONFIG.get('topic', 'news')}")
     print(f"🔍 Query: {query}")
 
 def main():
@@ -105,7 +105,7 @@ Examples:
     if args.list_steps:
         display_section_header("Available Pipeline Steps", "Complete list of processing steps")
         steps = [
-            ('news_crawler', 'Fetch news articles from NewsAPI'),
+            ('news_crawler', 'Fetch news articles from Tavily'),
             ('content_extractor', 'Extract full content from article URLs'),
             ('topic_classifier', 'Classify articles into topics'),
             ('topic_clusterer', 'Organize articles by topic into separate files'),
@@ -135,17 +135,20 @@ Examples:
         return
     
     # Get user query and update configuration
+    custom_query = False
     if args.query:
         query = args.query
+        custom_query = True
         print(f"\nUsing provided query: {query}")
     elif args.no_prompt:
-        query = Config.NEWS_API_CONFIG['query']
+        query = Config.TAVILY_CONFIG['query']
         print(f"\nUsing default query: {query}")
     else:
         query = get_user_query()
+        custom_query = True
     
     # Update configuration with user input and default parameters
-    update_config_with_user_input(query)
+    update_config_with_user_input(query, custom_query=custom_query)
     
     # Run pipeline
     try:
