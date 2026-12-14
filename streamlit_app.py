@@ -77,29 +77,25 @@ def render_results(rows: list) -> None:
 
 
 # ---------------------------------------------------------------- sidebar
+def clear_key() -> None:
+    st.session_state["tavily_key_input"] = ""
+
+
 with st.sidebar:
     st.subheader("Your Tavily key")
-    key_input = st.text_input(
+    st.text_input(
         "Tavily API key",
         type="password",
         placeholder="tvly-...",
+        key="tavily_key_input",
         help=(
             "Free key at tavily.com. It is kept in this browser session only: "
             "never written to the repo, never logged, never set as a server env var."
         ),
     )
-    if st.button("Clear key"):
-        st.session_state["tavily_key"] = ""
-        st.rerun()
+    st.button("Clear key", on_click=clear_key)
 
-    if "tavily_key" not in st.session_state:
-        st.session_state["tavily_key"] = ""
-    if key_input:
-        st.session_state["tavily_key"] = key_input
-    elif "tavily_key" in st.session_state and key_input == "":
-        st.session_state["tavily_key"] = ""
-
-    api_key = st.session_state.get("tavily_key") or None
+    api_key = (st.session_state.get("tavily_key_input") or "").strip() or None
     Config.set_tavily_api_key(api_key)
 
     if api_key:
