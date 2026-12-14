@@ -1,0 +1,70 @@
+{
+  "generated_at": "14 December 2026",
+  "note": "Content extraction and topic classification (steps 2-3 of the NewsMelt pipeline) run over these public articles. No crawl: that step needs a Tavily key.",
+  "articles": [
+    {
+      "url": "https://www.investing.com/news/economy-news/fed-raises-rates-by-quarter-percentage-point-sees-multiple-hikes-in-2027-5077188",
+      "title": "Fed raises rates, sees more hikes coming; Warsh says inflation is too high By Reuters",
+      "source": "investing.com",
+      "topic": "business",
+      "summary": "Fed raises rates, sees more hikes coming; Warsh says inflation is too high By Reuters Fed raises rates, sees more hikes coming; Warsh says inflation is too high By!Reuters(https://content-media.investing.com/news/providers/Reuters.png) Published Dec 09, 2026, 02:03 PM Updated Dec 10, 2026, 11:43 AM ! Reuters.(https://content-media.investing.com/trkd-images/LYNXMPEMB81VML.jpg) Reuters. By Howard Schneider WASHINGTON, Dec 9 (Reuters) -",
+      "word_count": 2143
+    },
+    {
+      "url": "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm",
+      "title": "Federal Reserve Board - Federal Reserve issues FOMC statement",
+      "source": "federalreserve.gov",
+      "topic": "business",
+      "summary": "Federal Reserve Board - Federal Reserve issues FOMC statement Press Release December 09, 2026 Federal Reserve issues FOMC statement For release at 2:00 p.m. EST The Federal Open Market Committee approved the following statement for release by a 12-0 vote: The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent, in support of the Federal Reserve's dual mandate. The Committee is continuing its policy of maintaining ample reserves in the banking system. Economic activity is expanding at a strong pace. While uncertainty remains eleva",
+      "word_count": 488
+    },
+    {
+      "url": "https://techcrunch.com/2026/12/09/ai-search-startup-exa-raises-500m-at-7b-valuation-a-3x-bump-in-7-months/",
+      "title": "AI search startup Exa raises $500M at $7B valuation, a 3x bump in 7 months | TechCrunch",
+      "source": "techcrunch.com",
+      "topic": "technology",
+      "summary": "AI search startup Exa raises $500M at $7B valuation, a 3x bump in 7 months TechCrunch Posted: 11:11 AM PST December 9, 2026 ! Exa founders Jeff Wang, Will Bryk(https://techcrunch.com/wp-content/uploads/2024/07/Exa-founders.jpg?w1024) Image Credits: Exa - ! Julie Bort(https://techcrunch.com/wp-content/uploads/2025/08/julie-bort-disrupt.jpg) - Julie Bort AI search startup Exa raises $500M at $7B valuation, a 3x bump in 7 months Exa Labs, an early player in the growing cadre of startups building search capabilities for AI agents, has raised a whopping $500 million Series D at a $7 billion valuati",
+      "word_count": 821
+    },
+    {
+      "url": "https://techcrunch.com/2026/12/10/runlayer-nabs-90m-from-iconiq-satya-nadella-and-mustafa-suleyman/",
+      "title": "Runlayer nabs $90M from Iconiq, Satya Nadella, and Mustafa Suleyman | TechCrunch",
+      "source": "techcrunch.com",
+      "topic": "technology",
+      "summary": "Runlayer nabs $90M from Iconiq, Satya Nadella, and Mustafa Suleyman TechCrunch ! A digitally generated image featuring an old-style computer monitor displaying the letters AI with neon business crowd.(https://techcrunch.com/wp-content/uploads/2026/10/AI-agents.jpg?w1024) Image Credits: akinbostanci / Getty Images Runlayer nabs $90M from Iconiq, Satya Nadella, and Mustafa Suleyman Julie Bort 2:26 PM PST December 10, 2026 Enterprise AI agent security startup Runlayer has raised a $90 million Series B at an $850 million valuation, with some of the tech industrys heaviest hitters joining as invest",
+      "word_count": 1063
+    },
+    {
+      "url": "https://www.fda.gov/drugs/news-events-human-drugs/fda-approves-new-oral-glp-1-treatment-type-2-diabetes-mellitus",
+      "title": "FDA Approves New Oral GLP-1 Treatment for Type 2 Diabetes Mellitus | FDA",
+      "source": "fda.gov",
+      "topic": "health",
+      "summary": "FDA Approves New Oral GLP-1 Treatment for Type 2 Diabetes Mellitus FDA FDA Approves New Oral GLP-1 Treatment for Type 2 Diabetes Mellitus The U.S. Food and Drug Administration has approved Foundayo (orforglipron) tablets to improve glycemic control in adults with type 2 diabetes mellitus. Foundayo should be used in conjunction with a reduced-calorie diet and increased physical activity. Foundayo was previously approved to reduce excess body weight and maintain weight reduction long term in adults with obesity or adults with overweight with at least one weight-related co-existing condition. Con",
+      "word_count": 1082
+    },
+    {
+      "url": "https://www.fda.gov/news-events/press-announcements/fda-approval-delivers-new-treatment-option-adults-rare-brain-cancer",
+      "title": "FDA Approval Delivers a New Treatment Option for Adults with Rare Brain Cancer | FDA",
+      "source": "fda.gov",
+      "topic": "health",
+      "summary": "FDA Approval Delivers a New Treatment Option for Adults with Rare Brain Cancer FDA FDA Approval Delivers a New Treatment Option for Adults with Rare Brain Cancer For Immediate Release: : December 03, 2026 The U.S. Food and Drug Administration today granted accelerated approval to Velexbru (tirabrutinib) for adults with primary central nervous system lymphoma, making it the first FDA-approved treatment specifically indicated for this rare cancer. Velexbru is an oral therapy for adults who have already received at least one prior treatment regimen, including a high-dose methotrexate-based regime",
+      "word_count": 1427
+    },
+    {
+      "url": "https://science.nasa.gov/science-research/heliophysics/nasas-imap-reveals-new-structures-at-solar-systems-edge/",
+      "title": "NASA’s IMAP Reveals New Structures at Solar System’s Edge - NASA Science",
+      "source": "science.nasa.gov",
+      "topic": "science",
+      "summary": "NASAs IMAP Reveals New Structures at Solar Systems Edge - NASA Science NASAs IMAP Reveals New Structures at Solar Systems Edge Mara Johnson-Groh Dec 08, 2026 Contents - Summary - Charting an invisible boundary - Peek at heliospheres turbulent boundary - Complex tail - New look at old feature - Narrowing in on interstellar conditions - Our Milky Way home Summary - Early results from NASAs IMAP mission to chart the heliosphere, the protective shield surrounding our home in space, reveal new insights into the shape of the heliosphere and the structures that fill it. - One new structure called the",
+      "word_count": 4180
+    },
+    {
+      "url": "https://www.space.com/astronomy/solar-system/nasa-maps-previously-unknown-structures-at-the-most-distant-edges-of-our-solar-system",
+      "title": "NASA maps previously unknown structures at the most distant edges of our solar system | Space",
+      "source": "space.com",
+      "topic": "science",
+      "summary": "NASA maps previously unknown structures at the most distant edges of our solar system Space NASA maps previously unknown structures at the most distant edges of our solar system By Keith Cooper Published 14 December 2026 At the edge of the solar system, bizarre structures reveal clues to how the sun protects us from cosmic rays. ! a large colorful cloud around a cluster of points of light with a large, bright point in its center(https://cdn.mos.cms.futurecdn.net/tXKNRzrK4F7pVh9h4qZqSa.jpg) A depiction of how interstellar magnetic fields flow around the heliosphere (purple) and trapping particl",
+      "word_count": 2848
+    }
+  ]
+}

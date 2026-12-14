@@ -16,6 +16,16 @@ class Config:
     
     # API Configuration
     TAVILY_API_KEY = os.getenv('TAVILY_API_KEY')
+
+    @classmethod
+    def set_tavily_api_key(cls, api_key: Optional[str]) -> None:
+        """Set the Tavily API key for this process only.
+
+        Used by the web app so a visitor can supply their own key at runtime.
+        The key lives in memory for the session; it is never written to disk,
+        never logged, and never read from or stored in an environment variable.
+        """
+        cls.TAVILY_API_KEY = api_key or None
     
     # Directory Structure
     BASE_DIR = Path(__file__).parent.parent.parent
