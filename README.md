@@ -2,7 +2,13 @@
 
 ![NewsMelt Editorial Briefing Dashboard](landing.png)
 
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](requirements.txt)
+[![Demo](https://img.shields.io/badge/demo-streamlit%20app-yellow.svg)](https://newsmelt-byok.streamlit.app/)
+
 **NewsMelt** is an end-to-end news intelligence pipeline and editorial web dashboard. It fetches and extracts full-text news articles via **Tavily**, classifies stories across topics, summarizes each article with **Google Pegasus-XSum**, ranks central themes using a **LexRank-style TF-IDF cosine + LCS similarity graph**, and presents source-attributed briefings alongside network, heatmap, and keyword visualizations.
+
+> **Status:** a working pipeline and dashboard, run locally with your own Tavily key (the hosted demo is BYOK and sleeps when idle). Extraction, classification, Pegasus summarization, LexRank-style graph ranking and the Streamlit dashboard are implemented. There is no automated test suite yet; `run.py` validates the environment before a pipeline run.
 
 ---
 
