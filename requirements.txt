@@ -26,7 +26,7 @@ Jinja2==3.1.6
 joblib==1.5.1
 langcodes==3.5.0
 language_data==1.3.0
-lxml==6.0.0
+lxml==6.1.0
 lxml_html_clean==0.4.7
 marisa-trie==1.2.1
 markdown-it-py==3.0.0
