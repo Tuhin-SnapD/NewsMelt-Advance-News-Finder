@@ -21,6 +21,7 @@ import warnings
 # Suppress warnings
 warnings.filterwarnings('ignore')
 
+from ..utils.article_text import clean_article_text
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config as AppConfig
 
@@ -123,27 +124,20 @@ class ContentExtractor:
             logging.warning(f"Error in content filtering: {str(e)}")
             return text[:500] if text else ''  # Fallback to first 500 characters
     
-    def clean_text(self, text: str) -> str:
+    def clean_text(self, text: str, *, is_html: bool = False) -> str:
         """
         Clean text by removing unwanted characters and normalizing whitespace
         
         Args:
             text: Text to clean
+            is_html: Set only for known HTML, not extracted article text.
             
         Returns:
             Cleaned text
         """
-        if not text:
-            return ''
-        
-        # Normalize whitespace
-        text = re.sub(r'\s+', ' ', text).strip()
-        # Remove unwanted characters while keeping standard editorial punctuation
-        text = re.sub(r"[^0-9a-zA-Z\s.,!?;:()'\"%$\-/]+", '', text)
-        # Remove trailing punctuation
-        text = re.sub(r'[.,!?;:()]+$', '', text)
-        return text
-    
+        # Keep the extractor's existing trailing punctuation rule.
+        return re.sub(r'[.,!?;:()]+$', '', clean_article_text(text, is_html=is_html))
+
     def process_single_article(self, row_data: Dict[str, Any]) -> Dict[str, str]:
         """
         Process a single article row
