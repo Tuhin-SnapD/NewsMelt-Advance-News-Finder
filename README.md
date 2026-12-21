@@ -159,6 +159,8 @@ NewsMelt-Advance-News-Finder/
 - `dataset/final/` — LexRank top highlights (`.txt`), source-attributed JSON briefings (`<topic>.json`), and `manifest.json`.
 - `dataset/graphs/` — Generated `*.png` (Sentence Similarity Network), `*_heatmap.png` (Pairwise Similarity Matrix), and `*_wordcloud.png` (Top Keywords Bar Chart).
 
+The CSV files in `dataset/raw/` and `dataset/topics/` are pipeline files that contain text from external articles. To view them in a spreadsheet, use the import dialog and set the article columns to text before loading. The dashboard exports briefings as JSON.
+
 ---
 
 ## License
