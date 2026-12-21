@@ -54,7 +54,7 @@ class MultiSummarizer:
         # Clean text
         text = str(text).strip()
         text = text.replace("\n", " ")
-        text = remove_punctuation(text, keep='.')
+        text = remove_punctuation(text, keep='.\u066b\u066c')
         text = re.sub(r'\s+', ' ', text).strip()
         
         return text

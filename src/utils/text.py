@@ -6,6 +6,8 @@ import unicodedata
 # ASCII punctuation the pipeline already kept, plus non-Latin sentence marks
 _KEEP = set(".,!?;:()'\"%$-/" "…‚„।॥、。！？，：；（）،؛؟۔"
             "「」『』｢｣〝〞〟＂＇")
+# Arabic decimal and thousands separators, so numbers keep their value
+_KEEP |= {"\u066b", "\u066c"}
 # Zero-width (non-)joiners shape words in Indic and Persian scripts
 _JOINERS = {"\u200c", "\u200d"}
 
