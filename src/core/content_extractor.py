@@ -124,18 +124,19 @@ class ContentExtractor:
             logging.warning(f"Error in content filtering: {str(e)}")
             return text[:500] if text else ''  # Fallback to first 500 characters
     
-    def clean_text(self, text: str) -> str:
+    def clean_text(self, text: str, *, is_html: bool = False) -> str:
         """
         Clean text by removing unwanted characters and normalizing whitespace
         
         Args:
             text: Text to clean
+            is_html: Set only for known HTML, not extracted article text.
             
         Returns:
             Cleaned text
         """
         # Keep the extractor's existing trailing punctuation rule.
-        return re.sub(r'[.,!?;:()]+$', '', clean_article_text(text))
+        return re.sub(r'[.,!?;:()]+$', '', clean_article_text(text, is_html=is_html))
 
     def process_single_article(self, row_data: Dict[str, Any]) -> Dict[str, str]:
         """

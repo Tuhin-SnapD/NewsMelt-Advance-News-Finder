@@ -29,17 +29,18 @@ class NewsCrawler:
         self.output_dir = Config.RAW_DIR
         self.output_dir.mkdir(parents=True, exist_ok=True)
     
-    def clean_text(self, text: Optional[str]) -> str:
+    def clean_text(self, text: Optional[str], *, is_html: bool = False) -> str:
         """
         Clean text by removing newlines, extra spaces, and symbols
         
         Args:
             text: Input text to clean
+            is_html: Set only for known HTML, not extracted article text.
             
         Returns:
             Cleaned text string
         """
-        return clean_article_text(text)
+        return clean_article_text(text, is_html=is_html)
 
     def _is_article_url(self, url: str) -> bool:
         """Filter out root homepages, section hubs, and social/non-article pages."""

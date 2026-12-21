@@ -1,9 +1,8 @@
 """Text cleanup shared by the article crawler and extractor."""
 
-import re
+from html.parser import HTMLParser
 import unicodedata
 
-_TAG = re.compile(r"</?([A-Za-z][\w:-]*)(?:\s+[^<>]*)?\s*/?>")
 _BLOCK_TAGS = frozenset({
     "article", "blockquote", "br", "div", "h1", "h2", "h3", "h4", "h5", "h6",
     "hr", "li", "ol", "p", "pre", "section", "table", "td", "th", "tr", "ul",
@@ -12,17 +11,36 @@ _JOIN_CONTROLS = frozenset({"\u200c", "\u200d"})  # ZWNJ and ZWJ
 _ASCII_PUNCTUATION = frozenset(".,!?;:()'\"%$-/")
 
 
-def clean_article_text(text: str | None) -> str:
-    """Strip markup and unwanted symbols while keeping multilingual text."""
+class _ArticleHTMLParser(HTMLParser):
+    """Collect text without splitting words at inline tags."""
+
+    def __init__(self):
+        super().__init__()
+        self.parts = []
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _BLOCK_TAGS:
+            self.parts.append(" ")
+
+    def handle_endtag(self, tag):
+        if tag in _BLOCK_TAGS:
+            self.parts.append(" ")
+
+
+def clean_article_text(text: str | None, *, is_html: bool = False) -> str:
+    """Normalize article prose. Parse tags only for explicitly provided HTML."""
     if not text:
         return ""
 
-    # Preserve word boundaries at paragraphs and breaks, but not inside inline
-    # markup (for example, Ca<em>fé</em> is still one word).
-    text = _TAG.sub(
-        lambda match: " " if match.group(1).lower() in _BLOCK_TAGS else "",
-        text,
-    )
+    if is_html:
+        parser = _ArticleHTMLParser()
+        parser.feed(text)
+        parser.close()
+        text = "".join(parser.parts)
+
     kept = []
     for char in text:
         category = unicodedata.category(char)
@@ -30,6 +48,7 @@ def clean_article_text(text: str | None) -> str:
         if (
             char.isspace()
             or category[0] in "LMN"
+            or category in {"Sc", "Sm"}  # Prices, signs, and comparisons
             or char in _JOIN_CONTROLS
             or char in _ASCII_PUNCTUATION
             or (not char.isascii() and category.startswith("P"))
