@@ -1,12 +1,33 @@
 """Text cleanup shared by the article crawler and extractor."""
 
-from html.parser import HTMLParser
 import unicodedata
+from html.parser import HTMLParser
 
-_BLOCK_TAGS = frozenset({
-    "article", "blockquote", "br", "div", "h1", "h2", "h3", "h4", "h5", "h6",
-    "hr", "li", "ol", "p", "pre", "section", "table", "td", "th", "tr", "ul",
-})
+_BLOCK_TAGS = frozenset(
+    {
+        "article",
+        "blockquote",
+        "br",
+        "div",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "hr",
+        "li",
+        "ol",
+        "p",
+        "pre",
+        "section",
+        "table",
+        "td",
+        "th",
+        "tr",
+        "ul",
+    }
+)
 _JOIN_CONTROLS = frozenset({"\u200c", "\u200d"})  # ZWNJ and ZWJ
 _ASCII_PUNCTUATION = frozenset(".,!?;:()'\"%$-/")
 

@@ -19,7 +19,10 @@ class ArticleTextCleaningTests(unittest.TestCase):
             ("قیمت ۱۲۳", "قیمت ۱۲۳"),
             ("می\u200cروم", "می\u200cروم"),
             ("क्\u200dष", "क्\u200dष"),
-            ("RBI holds rates at 6.5% — analysts react", "RBI holds rates at 6.5% — analysts react"),
+            (
+                "RBI holds rates at 6.5% — analysts react",
+                "RBI holds rates at 6.5% — analysts react",
+            ),
             ("“C’est l’été”", "“C’est l’été”"),
             ("left\u202eright", "leftright"),
         )
@@ -56,18 +59,22 @@ class ArticleTextCleaningTests(unittest.TestCase):
         body = " ".join(["हिंदी में खबर ₹7 ± 1"] * 30)
         self.crawler.client = Mock()
         self.crawler.client.search.return_value = {
-            "results": [{
-                "url": "https://example.test/news/article",
-                "title": headline,
-                "content": headline,
-                "raw_content": body,
-            }],
+            "results": [
+                {
+                    "url": "https://example.test/news/article",
+                    "title": headline,
+                    "content": headline,
+                    "raw_content": body,
+                }
+            ],
         }
         [article] = self.crawler.fetch_articles({"query": "news", "max_retries": 1})
         self.assertEqual(article[1:], [headline, headline, body])
 
         self.extractor.filter_content = Mock(side_effect=lambda text: text)
-        self.extractor.find_final_url = Mock(side_effect=AssertionError("unexpected scrape"))
+        self.extractor.find_final_url = Mock(
+            side_effect=AssertionError("unexpected scrape")
+        )
         row = dict(zip(("URL", "Title", "Description", "Content"), article))
         result = self.extractor.process_single_article(row)
         self.assertEqual(result["raw_full_content"], body)
