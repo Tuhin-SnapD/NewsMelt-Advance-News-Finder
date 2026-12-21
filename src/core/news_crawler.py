@@ -56,15 +56,18 @@ class NewsCrawler:
             return False
         from urllib.parse import urlparse
         parsed = urlparse(url)
-        host = parsed.netloc.lower()
+        host = (parsed.hostname or "").lower().rstrip(".")
         path = parsed.path.strip("/")
         if not path:
             return False
         blocked_hosts = (
             "facebook.com", "instagram.com", "twitter.com", "x.com",
-            "youtube.com", "tiktok.com", "reddit.com", "guides.", "tavily.com"
+            "youtube.com", "tiktok.com", "reddit.com", "tavily.com"
         )
-        if any(b in host for b in blocked_hosts):
+        if host.startswith("guides.") or any(
+            host == blocked or host.endswith(f".{blocked}")
+            for blocked in blocked_hosts
+        ):
             return False
         segments = [seg for seg in path.split("/") if seg]
         shallow_hubs = {
