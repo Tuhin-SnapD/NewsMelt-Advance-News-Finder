@@ -21,6 +21,7 @@ import warnings
 # Suppress warnings
 warnings.filterwarnings('ignore')
 
+from ..utils.article_text import clean_article_text
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config as AppConfig
 
@@ -133,17 +134,9 @@ class ContentExtractor:
         Returns:
             Cleaned text
         """
-        if not text:
-            return ''
-        
-        # Normalize whitespace
-        text = re.sub(r'\s+', ' ', text).strip()
-        # Remove unwanted characters while keeping standard editorial punctuation
-        text = re.sub(r"[^0-9a-zA-Z\s.,!?;:()'\"%$\-/]+", '', text)
-        # Remove trailing punctuation
-        text = re.sub(r'[.,!?;:()]+$', '', text)
-        return text
-    
+        # Keep the extractor's existing trailing punctuation rule.
+        return re.sub(r'[.,!?;:()]+$', '', clean_article_text(text))
+
     def process_single_article(self, row_data: Dict[str, Any]) -> Dict[str, str]:
         """
         Process a single article row
