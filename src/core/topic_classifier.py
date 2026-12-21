@@ -12,6 +12,7 @@ from typing import Dict, List, Optional, Tuple
 
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config as AppConfig
+from ..utils.text import remove_punctuation
 
 # Topic keywords for fallback classification
 TOPIC_KEYWORDS = {
@@ -147,7 +148,7 @@ class TopicClassifier:
             return 'general'
         
         # Clean text
-        text = re.sub(r'[^\w\s]', '', str(text)).strip()
+        text = remove_punctuation(str(text)).strip()
         
         if self.use_transformer:
             return self.classify_with_transformer(text)

@@ -16,6 +16,7 @@ import time
 
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config as AppConfig
+from ..utils.text import remove_punctuation
 
 class MultiSummarizer:
     """Enhanced multi-document summarizer with progress tracking"""
@@ -53,7 +54,7 @@ class MultiSummarizer:
         # Clean text
         text = str(text).strip()
         text = text.replace("\n", " ")
-        text = re.sub(r'[^\w\s\.]', '', text)
+        text = remove_punctuation(text, keep='.')
         text = re.sub(r'\s+', ' ', text).strip()
         
         return text
