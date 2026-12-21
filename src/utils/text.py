@@ -1,0 +1,26 @@
+"""Shared text cleaning helpers"""
+
+import re
+import unicodedata
+
+# ASCII punctuation the pipeline already kept, plus non-Latin sentence marks
+_KEEP = set(".,!?;:()'\"%$-/" "…‚„।॥、。！？，：；（）،؛؟۔")
+# Zero-width (non-)joiners shape words in Indic and Persian scripts
+_JOINERS = {"\u200c", "\u200d"}
+
+
+def _keep(char: str) -> bool:
+    category = unicodedata.category(char)
+    return (
+        char.isspace()
+        or char in _KEEP
+        or char in _JOINERS
+        or category[0] in "LMN"  # letters, combining marks, numbers
+        or category in ("Pd", "Pi", "Pf", "Sc")  # dashes, quotes, currency
+    )
+
+
+def clean_text(text: str) -> str:
+    """Collapse whitespace and drop control characters and symbols."""
+    text = re.sub(r"\s+", " ", text).strip()
+    return "".join(char for char in text if _keep(char))

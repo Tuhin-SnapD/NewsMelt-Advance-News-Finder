@@ -15,6 +15,7 @@ from tavily import TavilyClient
 
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config
+from ..utils.text import clean_text as strip_symbols
 
 class NewsCrawler:
     """Enhanced news article crawler powered by Tavily"""
@@ -46,8 +47,8 @@ class NewsCrawler:
         text = text.replace("\n", " ")
         # Remove extra whitespace
         text = re.sub(r'\s+', ' ', text).strip()
-        # Remove non-alphanumeric characters except standard editorial punctuation
-        text = re.sub(r"[^0-9a-zA-Z\s.,!?;:()'\"%$\-/]+", '', text)
+        # Remove control characters and symbols, keep Unicode text
+        text = strip_symbols(text)
         return text
     
     def _is_article_url(self, url: str) -> bool:

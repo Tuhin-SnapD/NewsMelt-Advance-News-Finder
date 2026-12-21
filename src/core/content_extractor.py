@@ -23,6 +23,7 @@ warnings.filterwarnings('ignore')
 
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config as AppConfig
+from ..utils.text import clean_text as strip_symbols
 
 class ContentExtractor:
     """Enhanced article content extractor with progress tracking"""
@@ -138,8 +139,8 @@ class ContentExtractor:
         
         # Normalize whitespace
         text = re.sub(r'\s+', ' ', text).strip()
-        # Remove unwanted characters while keeping standard editorial punctuation
-        text = re.sub(r"[^0-9a-zA-Z\s.,!?;:()'\"%$\-/]+", '', text)
+        # Remove control characters and symbols, keep Unicode text
+        text = strip_symbols(text)
         # Remove trailing punctuation
         text = re.sub(r'[.,!?;:()]+$', '', text)
         return text
