@@ -79,7 +79,7 @@ tinysegmenter==0.3
 tldextract==5.3.0
 tokenizers==0.21.4
 tqdm==4.67.1
-transformers==4.54.1
+transformers==5.25.0
 typer==0.16.0
 typing-inspection==0.4.1
 typing_extensions==4.16.0
