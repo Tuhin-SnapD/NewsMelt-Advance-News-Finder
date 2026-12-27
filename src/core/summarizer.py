@@ -4,17 +4,18 @@ Multi-document summarization module with progress bars and improved error handli
 
 from transformers import PegasusForConditionalGeneration, AutoTokenizer
 import csv
+import json
 import numpy as np
 import os
 from pathlib import Path
 import re
 import pandas as pd
 import sys
-from typing import List, Dict, Optional, Tuple
+from typing import List, NamedTuple, Optional
 import logging
 import time
 
-from ..utils.article_csv import decode_cell
+from ..utils.article_csv import read_article_csv
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config as AppConfig
 
@@ -162,6 +163,13 @@ class MultiSummarizer:
             summaries.append(summary)
         return summaries
 
+
+class TopicArticle(NamedTuple):
+    content: str
+    title: str
+    url: str
+
+
 class TopicProcessor:
     """Enhanced topic processor with progress tracking"""
     
@@ -205,78 +213,66 @@ class TopicProcessor:
                 return col
         return None
     
-    def extract_content(self, csv_file: Path) -> List[str]:
-        """
-        Extract content from CSV file with improved content selection
-        
-        Args:
-            csv_file: Path to CSV file
-            
-        Returns:
-            List of content texts
-        """
+    def extract_articles(self, csv_file: Path) -> list[TopicArticle]:
+        """Keep each selected text paired with its source, even when rows are skipped."""
         try:
-            with open(csv_file, 'r', encoding='utf-8-sig', newline='') as file:
-                reader = csv.reader(file)
-                columns = next(reader)
-                
-                # Find all available content columns
-                content_columns = ["final_full_content", "spacy_full_content", "raw_full_content", "Content", "Description", "Title"]
-                available_columns = {}
-                for col in content_columns:
-                    if col in columns:
-                        available_columns[col] = columns.index(col)
-                
-                if not available_columns:
-                    display_error(f"No content columns found in {csv_file.name}")
-                    return []
-                
-                content_list = []
-                
-                for row in reader:
-                    if len(row) > max(available_columns.values()):
-                        # Try to get the best content from available columns
-                        best_content = ""
-                        best_length = 0
-                        
-                        for col_name, col_index in available_columns.items():
-                            if col_index < len(row):
-                                content = decode_cell(row[col_index])
-                                if content and not pd.isna(content) and len(content.strip()) > 20:
-                                    # Prefer longer, more substantial content
-                                    if len(content) > best_length:
-                                        best_content = content
-                                        best_length = len(content)
-                        
-                        if best_content:
-                            content_list.append(best_content)
-                
-                return content_list
-                
-        except Exception as e:
-            display_error(f"Error reading {csv_file.name}: {str(e)}")
+            limit = csv.field_size_limit()
+            frame = read_article_csv(csv_file).fillna("")
+            priority = (
+                "final_full_content", "spacy_full_content", "raw_full_content",
+                "Content", "Description", "Title",
+            )
+            columns = [name for name in priority if name in frame.columns]
+            if not columns:
+                display_error(f"No content columns found in {csv_file.name}")
+                return []
+
+            articles = []
+            for row in frame.to_dict(orient="records"):
+                # Apply the existing limit to the original text, excluding CSV escaping.
+                if any(len(value) > limit for value in row.values()):
+                    raise csv.Error(f"field larger than field limit ({limit})")
+                choices = (row[name] for name in columns if len(row[name].strip()) > 20)
+                content = max(choices, key=len, default="")
+                if content:
+                    articles.append(TopicArticle(content, row.get("Title", ""), row.get("URL", "")))
+            return articles
+        except (OSError, ValueError, csv.Error) as exc:
+            display_error(f"Error reading {csv_file.name}: {exc}")
             return []
-    
-    def save_summaries(self, summaries: List[str], output_filename: str) -> None:
-        """
-        Save summaries to text file
-        
-        Args:
-            summaries: List of summaries
-            output_filename: Output filename
-        """
+
+    def extract_content(self, csv_file: Path) -> list[str]:
+        """Return just the model inputs for callers that do not need the sources."""
+        return [article.content for article in self.extract_articles(csv_file)]
+
+    def save_summaries(
+        self, summaries: list[str], output_filename: str, articles: list[TopicArticle] | None = None
+    ) -> None:
+        """Save the text and the sources that produced those exact summary lines."""
         output_path = self.output_dir / output_filename
-        
+        if articles is not None and len(articles) != len(summaries):
+            raise ValueError("Expected one summary per selected article")
+
+        lines = []
+        sources = []
+        for index, summary in enumerate(summaries):
+            line = " ".join(summary.splitlines()).strip()
+            if not line:
+                continue
+            lines.append(line)
+            if articles is not None:
+                article = articles[index]
+                sources.append({"summary": line, "title": article.title, "url": article.url})
+
         try:
-            with open(output_path, "w", encoding='utf-8') as f:
-                for summary in summaries:
-                    if summary.strip():
-                        f.write(summary + "\n")
-            
-            display_success(f"Saved {len(summaries)} summaries to {output_filename}")
-            
-        except Exception as e:
-            display_error(f"Error saving {output_filename}: {str(e)}")
+            output_path.write_text("".join(line + "\n" for line in lines), encoding="utf-8")
+            output_path.with_suffix(".sources.json").write_text(
+                json.dumps(sources, ensure_ascii=False), encoding="utf-8"
+            )
+            display_success(f"Saved {len(lines)} summaries to {output_filename}")
+        except OSError as exc:
+            display_error(f"Error saving {output_filename}: {exc}")
+
 
 def main() -> None:
     """Main execution function with enhanced progress tracking"""
@@ -309,7 +305,8 @@ def main() -> None:
             display_info(f"Processing {csv_file.name}...")
             
             # Extract content
-            content_list = processor.extract_content(csv_file)
+            articles = processor.extract_articles(csv_file)
+            content_list = [article.content for article in articles]
             if not content_list:
                 display_warning(f"No content found in {csv_file.name}")
                 progress.update(1)
@@ -330,7 +327,7 @@ def main() -> None:
             
             # Save summaries
             output_filename = csv_file.stem + '.txt'
-            processor.save_summaries(summaries, output_filename)
+            processor.save_summaries(summaries, output_filename, articles)
             
             total_processed += len(content_list)
             progress.update(1, f"Processed {i+1}/{len(csv_files)} files")
