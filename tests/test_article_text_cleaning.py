@@ -41,6 +41,11 @@ class ArticleTextCleaningTests(unittest.TestCase):
             ("<b>Café</b>\x00\n   owners", "Café owners"),
             ("<p>Ca<em>fé</em></p><p>in<br/>Zürich</p>", "Café in Zürich"),
             ('<p title="1 > 0">€5 &lt; £6</p>', "€5 < £6"),
+            ("<SCRIPT>unrelated()</SCRIPT><style>body {color:red}</style>Hi", "Hi"),
+            (
+                "<dl><dt>Cost</dt><dd>₹7</dd><dt>Change</dt><dd>±2</dd></dl>",
+                "Cost ₹7 Change ±2",
+            ),
         )
         for cleaner in (self.crawler.clean_text, self.extractor.clean_text):
             for source, expected in cases:

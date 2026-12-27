@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from ..utils.article_csv import read_article_csv, write_article_csv
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config as AppConfig
 
@@ -200,7 +201,7 @@ def main() -> None:
     
     # Read input data
     display_info("Reading input data...")
-    df = pd.read_csv(input_file)
+    df = read_article_csv(input_file)
     display_info(f"Processing {len(df)} articles...")
     
     # Initialize classifier
@@ -234,7 +235,7 @@ def main() -> None:
     
     # Save results
     display_info("Saving results...")
-    df.to_csv(output_file, index=False)
+    write_article_csv(df, output_file)
     
     # Print summary
     topic_counts = df['topic'].value_counts()

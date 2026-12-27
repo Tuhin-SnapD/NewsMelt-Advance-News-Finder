@@ -14,6 +14,7 @@ from typing import List, Dict, Optional, Tuple
 import logging
 import time
 
+from ..utils.article_csv import decode_cell
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config as AppConfig
 
@@ -215,7 +216,7 @@ class TopicProcessor:
             List of content texts
         """
         try:
-            with open(csv_file, 'r', encoding='utf-8') as file:
+            with open(csv_file, 'r', encoding='utf-8-sig', newline='') as file:
                 reader = csv.reader(file)
                 columns = next(reader)
                 
@@ -240,7 +241,7 @@ class TopicProcessor:
                         
                         for col_name, col_index in available_columns.items():
                             if col_index < len(row):
-                                content = row[col_index]
+                                content = decode_cell(row[col_index])
                                 if content and not pd.isna(content) and len(content.strip()) > 20:
                                     # Prefer longer, more substantial content
                                     if len(content) > best_length:

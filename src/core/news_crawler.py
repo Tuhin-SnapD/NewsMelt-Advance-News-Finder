@@ -12,6 +12,7 @@ import logging
 
 from tavily import TavilyClient
 
+from ..utils.article_csv import encode_cell
 from ..utils.article_text import clean_article_text
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config
@@ -160,12 +161,12 @@ class NewsCrawler:
         display_info(f"Saving {len(articles)} articles to {output_path}")
         
         with open(output_path, "w", newline="", encoding="utf-8-sig") as file:
-            writer = csv.writer(file)
+            writer = csv.writer(file, quoting=csv.QUOTE_ALL)
             writer.writerow(["URL", "Title", "Description", "Content"])
             
             with ProgressManager("Writing to CSV", len(articles)) as progress:
                 for i, article in enumerate(articles):
-                    writer.writerow(article)
+                    writer.writerow(encode_cell(value) for value in article)
                     progress.update(1, f"Writing article {i+1}/{len(articles)}")
         
         display_success(f"Articles saved to {output_path}")

@@ -23,6 +23,7 @@ import warnings
 # Suppress warnings
 warnings.filterwarnings('ignore')
 
+from ..utils.article_csv import read_article_csv
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config as AppConfig
 
@@ -677,7 +678,7 @@ class FileProcessor:
         topic_csv = AppConfig.TOPICS_DIR / f"{topic_slug}.csv"
         if topic_csv.exists():
             try:
-                topic_df = pd.read_csv(topic_csv)
+                topic_df = read_article_csv(topic_csv)
                 for idx, row in topic_df.iterrows():
                     summ = summary_lines[idx] if idx < len(summary_lines) else ""
                     if not summ or summ.lower() == "article too short to summarize.":

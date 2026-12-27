@@ -21,6 +21,7 @@ import warnings
 # Suppress warnings
 warnings.filterwarnings('ignore')
 
+from ..utils.article_csv import read_article_csv, write_article_csv
 from ..utils.article_text import clean_article_text
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info, display_warning
 from ..utils.config import Config as AppConfig
@@ -237,7 +238,7 @@ def main() -> None:
     
     # Read input data
     display_info("Reading input data...")
-    df = pd.read_csv(input_file)
+    df = read_article_csv(input_file)
     display_info(f"Processing {len(df)} articles...")
     
     # Initialize extractor
@@ -270,7 +271,7 @@ def main() -> None:
     
     # Save results
     display_info("Saving results...")
-    df.to_csv(output_file, index=False)
+    write_article_csv(df, output_file)
     
     display_success(f"Processed {processed_count}/{len(df)} articles")
     display_success(f"Results saved to {output_file}")
