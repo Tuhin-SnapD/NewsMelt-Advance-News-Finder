@@ -165,7 +165,7 @@ Spreadsheet import behavior varies. Use the import dialog and set all columns to
 
 After reclustering, rerun summarization and graph summarization together. The briefing uses the headlines and URLs saved with the summaries. If the source file is missing or does not match the summary text, the briefing omits source links. Rerun both steps to add links to older summaries.
 
-Before upgrading, save a copy of `dataset/`. Older versions cannot decode the CSV prefix. If you downgrade, restore the matching dataset or run the pipeline again from a fresh crawl.
+Before upgrading, back up the entire `dataset/` directory. Older versions cannot decode the CSV prefix. If you downgrade, restore the matching backup or start a fresh crawl with an empty `dataset/` directory. Reusing the directory can leave topic files and summaries from the newer version behind.
 
 ---
 
