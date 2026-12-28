@@ -7,6 +7,7 @@ import logging
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from ..utils.article_csv import read_article_csv, write_article_csv
 from ..utils.progress import ProgressManager, display_section_header, display_success, display_error, display_info
 from ..utils.config import Config as AppConfig
 
@@ -58,7 +59,7 @@ class TopicClusterer:
             DataFrame with news data or None if error
         """
         try:
-            df = pd.read_csv(self.input_file)
+            df = read_article_csv(self.input_file)
             display_info(f"Loaded {len(df)} articles from {self.input_file}")
             return df
         except Exception as e:
@@ -110,7 +111,7 @@ class TopicClusterer:
             file_path = self.output_dir / filename
             
             # Save to CSV
-            topic_rows.to_csv(file_path, index=False)
+            write_article_csv(topic_rows, file_path)
             display_success(f"Created {filename} with {len(topic_rows)} articles")
             return True
             

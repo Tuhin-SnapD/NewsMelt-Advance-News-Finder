@@ -673,30 +673,42 @@ class FileProcessor:
         corpus_for_keywords: str
     ) -> Dict[str, object]:
         """Write per-topic JSON combining source article metadata with AI summaries."""
-        articles: List[Dict[str, str]] = []
-        topic_csv = AppConfig.TOPICS_DIR / f"{topic_slug}.csv"
-        if topic_csv.exists():
+        # Reclustering can move or replace rows. Only the sources saved with this
+        # exact set of summary lines are safe to attach to the briefing.
+        source_file = self.input_dir / f"{topic_slug}.sources.json"
+        try:
+            sources = json.loads(source_file.read_text(encoding="utf-8"))
+            if not isinstance(sources, list) or not all(
+                isinstance(item, dict)
+                and all(isinstance(item.get(key), str) for key in ("title", "url", "summary"))
+                for item in sources
+            ):
+                raise ValueError("invalid source records")
+            if [item["summary"] for item in sources] != summary_lines:
+                raise ValueError("source records do not match the summaries")
+        except (OSError, ValueError) as exc:
+            logging.getLogger(__name__).warning(
+                "Omitting source links for %s. Rerun summarization to restore them (%s).",
+                topic_slug, exc,
+            )
+            sources = []
+
+        articles = []
+        for idx, summ in enumerate(summary_lines):
+            if not summ or summ.lower() == "article too short to summarize.":
+                continue
+            source = sources[idx] if sources else {}
+            url = source.get("url", "")
             try:
-                topic_df = pd.read_csv(topic_csv)
-                for idx, row in topic_df.iterrows():
-                    summ = summary_lines[idx] if idx < len(summary_lines) else ""
-                    if not summ or summ.lower() == "article too short to summarize.":
-                        continue
-                    url = str(row.get("URL", "") or "")
-                    title = str(row.get("Title", "") or "").strip()
-                    domain = urlparse(url).netloc.lower().replace("www.", "") if url else ""
-                    articles.append({
-                        "title": title or summ,
-                        "url": url,
-                        "domain": domain,
-                        "summary": summ
-                    })
-            except Exception as exc:
-                logging.warning(f"Could not read topic CSV for {topic_slug}: {exc}")
-        if not articles:
-            for summ in summary_lines:
-                if summ and summ.lower() != "article too short to summarize.":
-                    articles.append({"title": summ, "url": "", "domain": "", "summary": summ})
+                domain = urlparse(url).netloc.lower().removeprefix("www.")
+            except ValueError:
+                url = domain = ""
+            articles.append({
+                "title": source.get("title", "").strip() or summ,
+                "url": url,
+                "domain": domain,
+                "summary": summ,
+            })
 
         # Extract top keywords
         words = word_tokenize(corpus_for_keywords.lower())
