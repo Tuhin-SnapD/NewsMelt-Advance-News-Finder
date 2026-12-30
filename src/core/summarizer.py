@@ -8,7 +8,6 @@ import json
 import numpy as np
 import os
 from pathlib import Path
-import re
 import pandas as pd
 import sys
 from typing import List, NamedTuple, Optional
@@ -52,13 +51,8 @@ class MultiSummarizer:
         if not text or pd.isna(text):
             return ""
         
-        # Clean text
-        text = str(text).strip()
-        text = text.replace("\n", " ")
-        text = re.sub(r'[^\w\s\.]', '', text)
-        text = re.sub(r'\s+', ' ', text).strip()
-        
-        return text
+        # Collapse layout whitespace without removing punctuation from names or amounts.
+        return " ".join(str(text).split())
     
     def validate_text(self, text: str) -> bool:
         """
