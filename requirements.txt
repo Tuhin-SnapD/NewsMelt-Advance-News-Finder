@@ -68,7 +68,7 @@ simplejson==3.20.1
 six==1.17.0
 smart_open==7.3.0.post1
 soupsieve==2.7
-spacy==3.8.7
+spacy==3.8.21
 spacy-legacy==3.0.12
 spacy-loggers==1.0.5
 srsly==2.5.1
