@@ -75,7 +75,7 @@ srsly==2.5.1
 sympy==1.14.0
 thinc==8.3.6
 threadpoolctl==3.8.0
-tinysegmenter==0.4
+tinysegmenter==0.3
 tldextract==5.4.0
 tokenizers==0.21.4
 tqdm==4.70.2
