@@ -14,10 +14,30 @@ updates:
       update-types:
         - minor
         - patch
+      exclude-patterns:
+        - "spacy"
+        - "spacy-legacy"
+        - "spacy-loggers"
+        - "thinc"
+        - "srsly"
+        - "weasel"
+        - "confection"
+        - "newspaper3k"
+        - "tinysegmenter"
     security-updates:
       applies-to: security-updates
       patterns:
         - "*"
+      exclude-patterns:
+        - "spacy"
+        - "spacy-legacy"
+        - "spacy-loggers"
+        - "thinc"
+        - "srsly"
+        - "weasel"
+        - "confection"
+        - "newspaper3k"
+        - "tinysegmenter"
 - package-ecosystem: github-actions
   directory: /
   schedule:
