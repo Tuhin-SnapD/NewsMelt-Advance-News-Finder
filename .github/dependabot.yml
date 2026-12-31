@@ -24,6 +24,7 @@ updates:
         - "confection"
         - "newspaper3k"
         - "tinysegmenter"
+        - "mpmath"
     security-updates:
       applies-to: security-updates
       patterns:
@@ -38,6 +39,7 @@ updates:
         - "confection"
         - "newspaper3k"
         - "tinysegmenter"
+        - "mpmath"
 - package-ecosystem: github-actions
   directory: /
   schedule:

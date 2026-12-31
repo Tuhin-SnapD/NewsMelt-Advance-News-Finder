@@ -32,7 +32,7 @@ marisa-trie==1.4.2
 markdown-it-py==3.0.0
 MarkupSafe==3.0.4
 mdurl==0.1.2
-mpmath==1.4.1
+mpmath==1.3.0
 murmurhash==1.0.16
 narwhals==2.31.0
 networkx==3.7
