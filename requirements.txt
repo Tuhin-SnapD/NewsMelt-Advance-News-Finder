@@ -19,7 +19,7 @@ feedparser==6.0.14
 filelock==4.7.0
 fsspec==2026.9.0
 hf_xet
-huggingface-hub==0.34.3
+huggingface-hub==2.9.0
 idna==3.22
 jieba3k==0.35.1
 Jinja2==3.1.6
@@ -54,7 +54,7 @@ python-dateutil==4.0.0
 python-dotenv==1.2.5
 pytz==2025.2
 PyYAML==6.0.5
-regex==2025.7.31
+regex==2027.1.1
 requests==2.34.2
 requests-file==2.1.0
 rich==14.1.0
@@ -77,7 +77,7 @@ thinc==8.3.14
 threadpoolctl==3.8.0
 tinysegmenter==0.3
 tldextract==5.4.0
-tokenizers==0.21.4
+tokenizers==0.23.3
 tqdm==4.70.2
 transformers==5.25.0
 typer==0.30.1
