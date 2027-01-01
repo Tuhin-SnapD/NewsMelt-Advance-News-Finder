@@ -54,7 +54,7 @@ python-dateutil==4.0.0
 python-dotenv==1.2.5
 pytz==2025.2
 PyYAML==6.0.5
-regex==2025.7.31
+regex==2027.1.1
 requests==2.34.2
 requests-file==2.1.0
 rich==14.1.0
