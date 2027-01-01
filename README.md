@@ -8,7 +8,7 @@
 
 **NewsMelt** is an end-to-end news intelligence pipeline and editorial web dashboard. It fetches and extracts full-text news articles via **Tavily**, classifies stories across topics, summarizes each article with **Google Pegasus-XSum**, ranks central themes using a **LexRank-style TF-IDF cosine + LCS similarity graph**, and presents source-attributed briefings alongside network, heatmap, and keyword visualizations.
 
-> **Status:** a working pipeline and dashboard, run locally with your own Tavily key (the hosted demo is BYOK and sleeps when idle). Extraction, classification, Pegasus summarization, LexRank-style graph ranking and the Streamlit dashboard are implemented. There is no automated test suite yet; `run.py` validates the environment before a pipeline run.
+> **Status:** a working pipeline and dashboard, run locally with your own Tavily key (the hosted demo is BYOK and sleeps when idle). Extraction, classification, Pegasus summarization, LexRank-style graph ranking and the Streamlit dashboard are implemented. A small test suite covers article cleaning, CSV export and summarizer wiring; `run.py` validates the environment before a pipeline run.
 
 ---
 
@@ -43,6 +43,31 @@
 | Sentence Similarity Network | Pairwise Similarity Matrix | Top Keywords by Frequency |
 | :---: | :---: | :---: |
 | ![Sentence Similarity Network](docs/images/similarity-network.png) | ![Pairwise Sentence Similarity Heatmap](docs/images/similarity-heatmap.png) | ![Top Keywords by Frequency](docs/images/top-keywords.png) |
+
+---
+
+## The short version
+
+**Problem.** A morning of news is forty tabs. Reading them tells you what happened; it does not tell you which story is the thread the others are versions of, and a summary you cannot trace back to its publisher is not something you can quote.
+
+**Number.** **Zero model spend per run.** Summarization runs locally on CPU with `google/pegasus-xsum`; the only metered call is Tavily, whose free tier is 1,000 credits a month. A run covers 8 topic categories and returns one lead thread per topic, with every summary card carrying its publisher, headline and source URL. Reproduce the pipeline on the committed sample:
+
+```bash
+pip install -r requirements.txt
+python run.py --validate          # checks Python, key, model cache
+```
+
+**For.** Anyone who reads a news cycle for a living or a decision: analysts, writers, researchers, and engineers who want to see how the ranking actually works rather than trust a black box.
+
+**Demo.** [newsmelt-byok.streamlit.app](https://newsmelt-byok.streamlit.app/), bring your own Tavily key so the shared one does not run dry. The dashboard in the screenshot above is the same one you get locally.
+
+### Instead of
+
+| Instead of | Use it when | This is for |
+|---|---|---|
+| A feed reader (Feedly, NewsBlur) | You want to skim headlines and save articles | Finding the shared story across publishers, by sentence similarity rather than by engagement |
+| Pasting headlines into a chat model | It is one question, once | A repeatable run that keeps source attribution, writes structured JSON, and shows its ranking |
+| A news API's own clustering | You want vendor-ranked topics with no access to the method | TF-IDF cosine plus LCS similarity, LexRank selection, and the graph views that show why a sentence won |
 
 ---
 
