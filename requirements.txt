@@ -1,3 +1,10 @@
+# This file is a hand-maintained freeze, not a lockfile generated from a resolver.
+# A major bump needs the pins it is coupled to moved in the same PR, or main stops
+# installing: spacy moves thinc, confection, srsly and weasel; transformers moves
+# huggingface-hub, tokenizers and regex; torch moves its CUDA and numpy neighbours.
+# Dependabot majors here therefore need a human check against those neighbours before
+# merging. Background: PR #47, where the spacy 3.8.21 and transformers 5.25.0 bumps
+# left main red on 8749b53.
 --extra-index-url https://download.pytorch.org/whl/cpu
 streamlit>=1.40,<2
 torch==2.16.0+cpu
